@@ -38,12 +38,23 @@ const MAX_PLAYERS = 6;
 const HAND_SIZE   = 3;
 const ORGANS_TO_WIN = 4;
 
-// Ways to win, picked by the host in the lobby (stored as winMode on the room)
+// Ways to win, picked by the host in the lobby (stored as winMode on the room).
+// The words come from i18n.js (mode.<key>.name / unit / goal / desc) so they follow the
+// chosen language; the getters below keep every old `WIN_MODES[m].name` call working.
+function winModeDef(key, icon, extra = {}) {
+  return {
+    icon, ...extra,
+    get name() { return t(`mode.${key}.name`); },
+    get unit() { return t(`mode.${key}.unit`); },
+    get goal() { return t(`mode.${key}.goal`); },
+    get desc() { return t(`mode.${key}.desc`); }
+  };
+}
 const WIN_MODES = {
-  healthy:    { name:'Clásico',  icon:'❤️', unit:'sanos',     goal:'4 órganos sanos',     desc:'Gana el primero con 4 órganos sanos (sin virus).' },
-  vaccinated: { name:'Vacunado', icon:'💉', unit:'vacunados', goal:'4 órganos vacunados', desc:'Gana el primero con 4 órganos que tengan al menos 1 medicina (vacunados o inmunes). Partidas más largas.' },
+  healthy:    winModeDef('healthy', '❤️'),
+  vaccinated: winModeDef('vaccinated', '💉'),
   // Max 4 players: with 5–6 the organs end up locked on immune bodies and nobody can finish
-  immune:     { name:'Inmune',   icon:'🔒', unit:'inmunes',   goal:'4 órganos inmunes',   desc:'Gana el primero con 4 órganos inmunes. Partidas largas, de 2 a 4 jugadores.', maxPlayers: 4 }
+  immune:     winModeDef('immune', '🔒', { maxPlayers: 4 })
 };
 
 // Most players a room can start (or be joined mid-game) with in its win mode
@@ -51,18 +62,28 @@ function maxPlayersFor(state) {
   return WIN_MODES[winMode(state)].maxPlayers || MAX_PLAYERS;
 }
 
-const COLOR_NAME = { red:'Rojo', blue:'Azul', green:'Verde', yellow:'Amarillo', multi:'Multicolor' };
-const ORGAN_NAME = { red:'Corazón', blue:'Cerebro', green:'Estómago', yellow:'Hueso', multi:'Órgano multicolor' };
-const TYPE_LABEL = { organ:'Órgano', virus:'Virus', medicine:'Medicina', treatment:'Tratamiento' };
+// Names in the chosen language (i18n.js): COLOR_NAME.red → t('color.red') etc.
+const namesFrom = (prefix, keys) => Object.defineProperties({}, Object.fromEntries(
+  keys.map(k => [k, { enumerable: true, get: () => t(`${prefix}.${k}`) }])
+));
+const COLOR_NAME = namesFrom('color', ['red', 'blue', 'green', 'yellow', 'multi']);
+const ORGAN_NAME = namesFrom('organ', ['red', 'blue', 'green', 'yellow', 'multi']);
+const TYPE_LABEL = namesFrom('type',  ['organ', 'virus', 'medicine', 'treatment']);
 const COLOR_HEX  = { red:'#E53935', blue:'#1E88E5', green:'#43A047', yellow:'#F9B800' };
 
 // Treatment cards: how many of each are in the deck and what they do
+// (name / desc come from i18n.js: treat.<kind> and zoom.<kind>)
+const treatDef = (kind, icon, count) => ({
+  icon, count,
+  get name() { return t(`treat.${kind}`); },
+  get desc() { return t(`zoom.${kind}`); }
+});
 const TREATMENTS = {
-  transplant: { name:'Trasplante',        icon:'🔄', count:3, desc:'Intercambia un órgano entre dos jugadores cualesquiera (no inmunes, sin repetir colores).' },
-  thief:      { name:'Ladrón de órganos', icon:'🦹', count:3, desc:'Roba un órgano no inmune de otro jugador (de un color que no tengas).' },
-  contagion:  { name:'Contagio',          icon:'🤧', count:2, desc:'Pasa todos los virus que puedas de tus órganos a órganos libres de los demás.' },
-  glove:      { name:'Guante de látex',   icon:'🧤', count:1, desc:'Todos los demás descartan su mano y pierden su próximo turno.' },
-  error:      { name:'Error médico',      icon:'🔀', count:1, desc:'Intercambia todo tu cuerpo con el de otro jugador (incluidos los órganos inmunes).' }
+  transplant: treatDef('transplant', '🔄', 3),
+  thief:      treatDef('thief',      '🦹', 3),
+  contagion:  treatDef('contagion',  '🤧', 2),
+  glove:      treatDef('glove',      '🧤', 1),
+  error:      treatDef('error',      '🔀', 1)
 };
 
 // Declared here (not in the Spotify section below) because handleSpotifyCallback()
@@ -205,6 +226,9 @@ async function init() {
   } else if (musicEnabled === null && !savedRoom) {
     setTimeout(showMusicPrompt, 700);
   }
+
+  // Invite links (?sala=CODE) — extras.js
+  if (typeof handleInviteParam === 'function') handleInviteParam();
 }
 
 init();
@@ -235,15 +259,56 @@ function rainbowHTML(text) {
   ).join('');
 }
 
-// Colours organ names in their own colour and "multicolor" as a rainbow
+// Colours organ names in their own colour and the multicolour organ as a rainbow.
+// Knows the names in both languages (old games' log lines are Spanish text).
 function colorizeLog(msg) {
   let s = esc(msg);
-  s = s.replace(/Órgano multicolor/g, () => rainbowHTML('Órgano multicolor'));
-  s = s.replace(/Corazón|Cerebro|Estómago|Hueso/g, name => {
-    const key = Object.entries(ORGAN_NAME).find(([, v]) => v === name)?.[0];
-    return `<span style="color:${LOG_COLOR_HEX[key]};font-weight:700">${name}</span>`;
-  });
+  const multi = [...new Set([I18N.es['organ.multi'], I18N.en['organ.multi']])];
+  s = s.replace(new RegExp(multi.join('|'), 'g'), m => rainbowHTML(m));
+  const byName = {};
+  for (const c of COLORS) for (const lang of ['es', 'en']) byName[I18N[lang]['organ.' + c]] = c;
+  // whole words only (letters with accents count as letters)
+  s = s.replace(new RegExp(`(?<!\\p{L})(${Object.keys(byName).join('|')})(?!\\p{L})`, 'gu'),
+    name => `<span style="color:${LOG_COLOR_HEX[byName[name]]};font-weight:700">${name}</span>`);
   return s;
+}
+
+// ---- Log entries (Y6) ----
+// New log lines are stored as { k: 'log.infect', p: { a: 'Ana', r: {c:'red', n:'Bob'} } }
+// and turned into text in each player's own language when shown. Older games
+// stored plain Spanish strings; those are shown as they are.
+const L = (k, p = {}) => ({ k, p });
+
+// An organ reference { c: colour, n: owner name, or null for the player's own organ}
+function refText(r, withDe = false) {
+  if (!r) return '?';
+  const o = ORGAN_NAME[r.c] || '?';
+  if (LANG === 'en') return r.n ? `${r.n}'s ${o}` : `their ${o}`;
+  if (withDe) return r.n ? `del ${o} de ${r.n}` : `de su ${o}`;
+  return r.n ? `el ${o} de ${r.n}` : `su ${o}`;
+}
+
+function logText(entry) {
+  if (!entry) return '';
+  if (typeof entry === 'string') return entry;
+  const p = { ...(entry.p || {}) };
+  if (p.r)  { p.rde = refText(p.r, true); p.r = refText(p.r); }
+  if (p.r2) p.r2 = refText(p.r2);
+  if (p.o)  p.o = ORGAN_NAME[p.o] || p.o;
+  if (p.m)  { p.goal = WIN_MODES[p.m]?.goal; p.mname = WIN_MODES[p.m]?.name; p.micon = WIN_MODES[p.m]?.icon; }
+  if (Array.isArray(p.v)) p.v = p.v.length ? p.v.join(', ') : t('log.nobody');
+  return t(entry.k, p);
+}
+
+// Colour class of a log line: attacks red, healing green, swaps purple, wins gold
+function logClass(entry) {
+  const k = typeof entry === 'string' ? '' : entry?.k || '';
+  const msg = typeof entry === 'string' ? entry : '';
+  if (/^log\.(infect|destroy|killVaccine|contagion)$/.test(k) || /extirpó|infectó|destruyó la vacuna|Contagio/.test(msg)) return ' log-attack';
+  if (/^log\.(cure|vaccinate|immunize)$/.test(k) || /curó|vacunó|inmunizó/.test(msg)) return ' log-heal';
+  if (/^log\.(steal|transplant|error|glove)$/.test(k) || /robó|trasplante|Error médico|Guante/.test(msg)) return ' log-swap';
+  if (/^log\.(win|voteEnd|lastPlayer)$/.test(k) || /gana/.test(msg)) return ' log-win';
+  return '';
 }
 
 function genRoomCode() {
@@ -296,10 +361,10 @@ function showScreen(id) {
       setTimeout(openSpotifyModal, 400);
     } else if (cbErr) {
       sessionStorage.removeItem('spotify_callback_error');
-      const msg = cbErr === 'access_denied'   ? 'Cancelaste la conexión con Spotify.'
-                : cbErr === 'verifier_missing' ? 'Error de sesión Spotify. Intenta de nuevo.'
-                : cbErr === 'fetch_failed'     ? 'No se pudo contactar Spotify. Revisa tu conexión.'
-                :                               `Error de Spotify: ${cbErr}`;
+      const msg = cbErr === 'access_denied'   ? t('sp.cancel')
+                : cbErr === 'verifier_missing' ? t('sp.session')
+                : cbErr === 'fetch_failed'     ? t('sp.fetch')
+                :                               t('sp.other', { e: cbErr });
       setTimeout(() => showSpotifyError(msg), 400);
     }
   }
@@ -379,8 +444,8 @@ function showJoin() {
 
 async function handleCreate() {
   const rawName = document.getElementById('player-name').value.trim();
-  if (!rawName) { showLandingError('Escribe tu nombre primero'); return; }
-  if (!localUid) { showLandingError('Aún conectando… intenta de nuevo'); return; }
+  if (!rawName) { showLandingError(t('err.name')); return; }
+  if (!localUid) { showLandingError(t('err.connecting')); return; }
   const name = selectedEmoji ? selectedEmoji + ' ' + rawName : rawName;
   localName = name;
 
@@ -422,18 +487,18 @@ function getUniqueName(desiredName, players) {
 async function handleJoin() {
   const rawName = document.getElementById('player-name').value.trim();
   const code = document.getElementById('room-code-input').value.trim().toUpperCase();
-  if (!rawName) { showLandingError('Escribe tu nombre primero'); return; }
-  if (code.length !== 6) { showLandingError('Introduce el código de sala de 6 caracteres'); return; }
-  if (!localUid) { showLandingError('Aún conectando… intenta de nuevo'); return; }
+  if (!rawName) { showLandingError(t('err.name')); return; }
+  if (code.length !== 6) { showLandingError(t('err.code')); return; }
+  if (!localUid) { showLandingError(t('err.connecting')); return; }
   const name = selectedEmoji ? selectedEmoji + ' ' + rawName : rawName;
 
   const snap = await db.collection(ROOMS).doc(code).get();
-  if (!snap.exists || !isVirusRoom(snap.data())) { showLandingError('Sala no encontrada'); return; }
+  if (!snap.exists || !isVirusRoom(snap.data())) { showLandingError(t('err.notFound')); return; }
   const data = snap.data();
-  if (data.status === 'ended') { showLandingError('La partida ya terminó'); return; }
+  if (data.status === 'ended') { showLandingError(t('err.ended')); return; }
 
   if (data.status === 'lobby') {
-    if (data.players.length >= MAX_PLAYERS) { showLandingError(`Sala llena (máximo ${MAX_PLAYERS})`); return; }
+    if (data.players.length >= MAX_PLAYERS) { showLandingError(t('err.full', { n: MAX_PLAYERS })); return; }
 
     if (!data.players.find(p => p.id === localUid)) {
       const uniqueName = getUniqueName(name, data.players);
@@ -479,14 +544,14 @@ async function handleJoin() {
           updates[`bodies.${oldUid}`]   = firebase.firestore.FieldValue.delete();
         }
         if (wasDisconnected) {
-          updates.log = addLog(data.log, `${existingPlayer.name} se reconectó.`);
+          updates.log = addLog(data.log, L('log.reconnected', { a: existingPlayer.name }));
         }
         await db.collection(ROOMS).doc(code).update(updates);
       }
       localName = existingPlayer.name;
     } else {
       // New player joining mid-game: deal 3 cards and an empty body
-      if (data.players.length >= maxPlayersFor(data)) { showLandingError(`Sala llena (máximo ${maxPlayersFor(data)})`); return; }
+      if (data.players.length >= maxPlayersFor(data)) { showLandingError(t('err.full', { n: maxPlayersFor(data) })); return; }
       const uniqueName = getUniqueName(name, data.players);
       const g = { drawPile: [...(data.drawPile || [])], discardPile: [...(data.discardPile || [])] };
       const hand = refillHand(g, [], HAND_SIZE);
@@ -497,7 +562,7 @@ async function handleJoin() {
         [`bodies.${localUid}`]: [],
         drawPile: g.drawPile,
         discardPile: g.discardPile,
-        log: addLog(data.log, `${uniqueName} se unió a la partida.`),
+        log: addLog(data.log, L('log.joined', { a: uniqueName })),
         lastActivity: firebase.firestore.FieldValue.serverTimestamp()
       });
     }
@@ -525,7 +590,7 @@ async function tryRejoin(roomId) {
       );
       await db.collection(ROOMS).doc(roomId).update({
         players: newPlayers,
-        log: addLog(data.log, `${player.name} se reconectó.`),
+        log: addLog(data.log, L('log.reconnected', { a: player.name })),
         lastActivity: firebase.firestore.FieldValue.serverTimestamp()
       });
     }
@@ -541,15 +606,15 @@ async function tryRejoin(roomId) {
 function copyCode() {
   navigator.clipboard.writeText(currentRoomId).catch(() => {});
   const btn = document.querySelector('.btn-copy');
-  btn.textContent = '¡Copiado!';
-  setTimeout(() => { btn.textContent = 'Copiar'; }, 1500);
+  btn.textContent = t('ui.copied');
+  setTimeout(() => { btn.textContent = t('ui.copy'); }, 1500);
 }
 
 function copyGameCode(el) {
   navigator.clipboard.writeText(currentRoomId).catch(() => {});
   const textEl = el.querySelector('#game-room-code-text');
   const original = textEl.textContent;
-  textEl.textContent = '¡Copiado!';
+  textEl.textContent = t('ui.copied');
   el.querySelector('svg').style.display = 'none';
   setTimeout(() => {
     textEl.textContent = original;
@@ -579,6 +644,8 @@ function setupPresence(roomId) {
       if (player.isAI) continue;
 
       if (!present[player.id]) {
+        // Y5: remember since when they're gone, so their seat can say "Reconectando…"
+        if (!presenceMissingSince[player.id]) presenceMissingSince[player.id] = Date.now();
         if (!disconnectTimers[player.id]) {
           const pid  = player.id;
           const pname = player.name;
@@ -590,13 +657,28 @@ function setupPresence(roomId) {
           }, 180000);
         }
       } else {
+        delete presenceMissingSince[player.id];
         if (disconnectTimers[player.id]) {
           clearTimeout(disconnectTimers[player.id]);
           delete disconnectTimers[player.id];
         }
       }
     }
+    if (roomState?.status === 'playing') renderGame(roomState);
   });
+}
+
+// Y5 — reconnect grace time. pid -> when their presence disappeared (my clock).
+// Their seat shows "Reconectando…"; on their own turn they get RECONNECT_TURN_GRACE
+// before the turn is skipped (otherwise the 3-minute timer above marks them gone).
+const presenceMissingSince = {};
+const RECONNECT_TURN_GRACE = 30000;
+
+function checkReconnectGrace(state) {
+  const cur = state.players[state.currentPlayerIndex];
+  if (!cur || cur.isAI || cur.disconnected || cur.id === localUid) return;
+  const since = presenceMissingSince[cur.id];
+  if (since && Date.now() - since > RECONNECT_TURN_GRACE) markPlayerDisconnected(cur.id, cur.name);
 }
 
 function teardownPresence() {
@@ -613,6 +695,7 @@ function teardownPresence() {
     clearTimeout(disconnectTimers[uid]);
     delete disconnectTimers[uid];
   });
+  Object.keys(presenceMissingSince).forEach(uid => delete presenceMissingSince[uid]);
   if (voiceActivityRef) { voiceActivityRef.off(); voiceActivityRef = null; }
   voiceActivityLoaded = false;
 }
@@ -627,26 +710,26 @@ function setupVoiceActivityListener(roomId) {
     const uid = snap.key;
     if (uid === localUid) return;
     const player = roomState?.players?.find(p => p.id === uid);
-    const name = player?.name || 'Alguien';
-    notify('🎤 Chat de voz', `${name} abrió el micrófono.`);
-    showVoiceJoinToast(`🎤 ${name} abrió el micrófono`);
+    const name = player?.name || t('ui.someone');
+    notify('🎤 ' + t('vc.title'), t('vc.opened', { name }));
+    showVoiceJoinToast('🎤 ' + t('vc.opened', { name }));
   });
   ref.on('child_removed', snap => {
     const uid = snap.key;
     if (uid === localUid) return;
     const player = roomState?.players?.find(p => p.id === uid);
-    const name = player?.name || 'Alguien';
-    showVoiceJoinToast(`📵 ${name} dejó el chat de voz`);
+    const name = player?.name || t('ui.someone');
+    showVoiceJoinToast('📵 ' + t('vc.left', { name }));
   });
   ref.on('child_changed', snap => {
     const uid = snap.key;
     if (uid === localUid) return;
     const player = roomState?.players?.find(p => p.id === uid);
-    const name = player?.name || 'Alguien';
+    const name = player?.name || t('ui.someone');
     if (snap.val()?.muted) {
-      showVoiceJoinToast(`🔇 ${name} silenció el micrófono`);
+      showVoiceJoinToast('🔇 ' + t('vc.muted', { name }));
     } else {
-      showVoiceJoinToast(`🎤 ${name} activó el micrófono`);
+      showVoiceJoinToast('🎤 ' + t('vc.unmuted', { name }));
     }
   });
   ref.once('value', () => { voiceActivityLoaded = true; });
@@ -669,7 +752,7 @@ async function markPlayerDisconnected(uid, name) {
       );
       tx.update(ref, {
         players: newPlayers,
-        log: addLog(state.log, `${name} se desconectó.`),
+        log: addLog(state.log, L('log.disconnected', { a: name })),
         lastActivity: firebase.firestore.FieldValue.serverTimestamp()
       });
     });
@@ -697,7 +780,8 @@ function skipDisconnectedTurn(state) {
   const current = state.players[state.currentPlayerIndex];
   db.collection(ROOMS).doc(currentRoomId).update({
     currentPlayerIndex: nextPlayerIndex(state),
-    log: addLog(state.log, `Se saltó el turno de ${current.name} (desconectado).`),
+    turnStartedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    log: addLog(state.log, L('log.skipped', { a: current.name })),
     lastActivity: firebase.firestore.FieldValue.serverTimestamp()
   }).catch(() => {});
 }
@@ -709,9 +793,11 @@ function skipDisconnectedTurn(state) {
 function subscribeToRoom(roomId) {
   if (roomUnsub) roomUnsub();
   prevNotifState = null;
+  fxReady = false;
   roomUnsub = db.collection(ROOMS).doc(roomId).onSnapshot(snap => {
     if (!snap.exists) return;
-    roomState = snap.data();
+    // 'estimate': a just-written server time (turnStartedAt) is readable right away
+    roomState = snap.data({ serverTimestamps: 'estimate' });
     onRoomUpdate(roomState);
   });
   setupPresence(roomId);
@@ -729,7 +815,8 @@ function onRoomUpdate(state) {
     // Check if all players agreed to end — any client that detects it triggers the update;
     // Firestore's atomic write means duplicate triggers just overwrite with the same result.
     const votes = state.endVotes || [];
-    const connectedPlayers = state.players.filter(p => !p.disconnected);
+    // Bots never vote, so only connected humans count
+    const connectedPlayers = state.players.filter(p => !p.disconnected && !p.isAI);
     if (connectedPlayers.length > 0 && connectedPlayers.every(p => votes.includes(p.id))) {
       const result = determineWinner(state);
       db.collection(ROOMS).doc(currentRoomId).update({
@@ -738,7 +825,8 @@ function onRoomUpdate(state) {
         winnerName: result.winnerName,
         winCondition: result.winCondition,
         winnerReason: 'vote',
-        log: addLog(state.log, `Partida terminada por acuerdo. ¡${result.winnerName} gana!`)
+        series: addSeriesWin(state.series, result.winnerName),
+        log: addLog(state.log, L('log.voteEnd', { a: result.winnerName }))
       }).catch(() => {});
       return;
     }
@@ -752,10 +840,25 @@ function onRoomUpdate(state) {
     renderGame(state);
     maybeRunAI(state);
   } else if (state.status === 'ended') {
+    // R6: when the game ends while I'm watching, let the winning card land on the
+    // board first, then show the winner screen
+    const onGame = document.getElementById('screen-game').classList.contains('active');
+    if (onGame && state.lastAction && state.lastAction.id !== lastFlashId) {
+      renderGame(state);
+      winnerHoldUntil = Date.now() + 2400;
+    }
+    if (Date.now() < winnerHoldUntil) {
+      clearTimeout(winnerHoldTimer);
+      winnerHoldTimer = setTimeout(() => {
+        if (roomState?.status === 'ended') { showScreen('winner'); renderWinner(roomState); }
+      }, winnerHoldUntil - Date.now());
+      return;
+    }
     showScreen('winner');
     renderWinner(state);
   }
 }
+let winnerHoldUntil = 0, winnerHoldTimer = null;
 
 // ============================================================
 // LOBBY RENDER
@@ -773,13 +876,13 @@ function renderLobby(state) {
     const isReady   = readyVotes.includes(p.id);
     const wasHere   = isRematch && prevNames.includes(p.name);
     const removeBtn = (isHost && p.isAI)
-      ? `<button class="btn-remove-bot" onclick="handleRemoveBot('${p.id}')" title="Eliminar bot">×</button>`
+      ? `<button class="btn-remove-bot" onclick="handleRemoveBot('${p.id}')" title="${t('lob.removeBot')}">×</button>`
       : '';
     return `<div class="player-item ${p.id === localUid ? 'me' : ''} ${p.disconnected ? 'player-disconnected' : ''} ${p.isAI ? 'ai-player' : ''}">
       ${p.id === state.hostId ? '👑 ' : ''}${esc(p.name)}
-      ${wasHere ? '<span class="prev-badge">vuelve</span>' : ''}
-      ${isReady  ? '<span class="ready-badge">✓ listo</span>' : ''}
-      ${p.disconnected ? ' <span class="dc-badge">desconectado</span>' : ''}
+      ${wasHere ? `<span class="prev-badge">${t('lob.back')}</span>` : ''}
+      ${isReady  ? `<span class="ready-badge">${t('lob.readyBadge')}</span>` : ''}
+      ${p.disconnected ? ` <span class="dc-badge">${t('lob.dc')}</span>` : ''}
       ${removeBtn}
     </div>`;
   }).join('');
@@ -794,8 +897,8 @@ function renderLobby(state) {
   if (isRematch) {
     const alreadyReady = readyVotes.includes(localUid);
     readyArea.innerHTML = alreadyReady
-      ? '<p class="muted ready-confirmed">✓ Estás listo para jugar</p>'
-      : '<button class="btn btn-primary" onclick="handleReadyVote()">¡Quiero jugar de nuevo!</button>';
+      ? `<p class="muted ready-confirmed">${t('lob.ready')}</p>`
+      : `<button class="btn btn-primary" onclick="handleReadyVote()">${t('lob.again')}</button>`;
   } else {
     readyArea.innerHTML = '';
   }
@@ -810,7 +913,7 @@ function renderLobby(state) {
   }
   const mode = winMode(state);
   modeArea.innerHTML = `
-    <div class="mode-label">Cómo se gana</div>
+    <div class="mode-label">${t('lob.how')}</div>
     <div class="mode-picker">
       ${Object.entries(WIN_MODES).map(([key, m]) => isHost
         ? `<button type="button" class="mode-btn ${key === mode ? 'selected' : ''}" onclick="handleSetWinMode('${key}')">
@@ -820,6 +923,9 @@ function renderLobby(state) {
       ).join('')}
     </div>
     <p class="mode-desc">${esc(WIN_MODES[mode].desc)}</p>`;
+
+  // Turn timer, invite link, bot levels… (extras.js)
+  if (typeof renderLobbyExtras === 'function') renderLobbyExtras(state, isHost);
 
   const tooMany  = state.players.length > maxPlayersFor(state);
   const canStart = state.players.length >= 2 && !tooMany;
@@ -831,8 +937,8 @@ function renderLobby(state) {
 
   if (isHost) {
     startBtn.disabled = !canStart;
-    startBtn.textContent = tooMany ? `Modo ${WIN_MODES[winMode(state)].name}: máximo ${maxPlayersFor(state)} jugadores`
-                         : canStart ? 'Iniciar partida' : 'Esperando jugadores…';
+    startBtn.textContent = tooMany ? t('lob.tooMany', { m: WIN_MODES[winMode(state)].name, n: maxPlayersFor(state) })
+                         : canStart ? t('lob.start') : t('lob.waitingPlayers');
   }
 
   // Add Bot button (host only)
@@ -843,7 +949,7 @@ function renderLobby(state) {
     document.querySelector('.lobby-actions').appendChild(botArea);
   }
   if (isHost && state.players.length < MAX_PLAYERS) {
-    botArea.innerHTML = `<button class="btn btn-bot" onclick="handleAddBot()">+ Agregar Bot 🤖</button>`;
+    botArea.innerHTML = `<button class="btn btn-bot" onclick="handleAddBot()">${t('lob.addBot')}</button>`;
   } else {
     botArea.innerHTML = '';
   }
@@ -876,19 +982,21 @@ async function handleStart() {
     status: 'playing',
     players: playersWithCounts,
     currentPlayerIndex: first,
+    turnStartedAt: firebase.firestore.FieldValue.serverTimestamp(),
     hands,
     bodies,
     drawPile: g.drawPile,
     discardPile: [],
     lastAction: null,
     log: [
-      `${WIN_MODES[winMode(roomState)].icon} Modo ${WIN_MODES[winMode(roomState)].name}: gana el primero con ${WIN_MODES[winMode(roomState)].goal}.`,
-      `¡Partida iniciada! ${players[first].name} va primero.`
+      L('log.mode', { m: winMode(roomState) }),
+      L('log.started', { a: players[first].name })
     ],
     winner: null,
     winnerName: null,
     winnerReason: null,
     endVotes: [],
+    stats: {},
     lastActivity: firebase.firestore.FieldValue.serverTimestamp()
   });
 }
@@ -907,15 +1015,18 @@ async function handleAddBot() {
   if (!roomState || roomState.status !== 'lobby') return;
   if (roomState.hostId !== localUid) return;
   if (roomState.players.length >= MAX_PLAYERS) return;
-  const botCount = roomState.players.filter(p => p.isAI).length;
-  const botName  = botCount === 0 ? '🤖 Bot' : `🤖 Bot ${botCount + 1}`;
-  const botId    = 'ai-' + Math.random().toString(36).slice(2, 9);
   await db.collection(ROOMS).doc(currentRoomId).update({
-    players: firebase.firestore.FieldValue.arrayUnion(
-      { id: botId, name: botName, cardCount: 0, isAI: true }
-    ),
+    players: firebase.firestore.FieldValue.arrayUnion(makeBot(roomState.players)),
     lastActivity: firebase.firestore.FieldValue.serverTimestamp()
   });
+}
+
+// A new bot with the next free personality (G2); its name shows who it is
+function makeBot(players) {
+  const persona = pickBotPersona(players);
+  const P = BOT_PERSONAS[persona];
+  const name = getUniqueName(`${P.icon} ${P.name}`, players);
+  return { id: 'ai-' + Math.random().toString(36).slice(2, 9), name, cardCount: 0, isAI: true, persona };
 }
 
 async function handleRemoveBot(botId) {
@@ -1018,7 +1129,7 @@ function renderChatPanel(state) {
     playersEl.innerHTML = players.map(p => {
       const isMe = p.id === localUid;
       const dc = p.disconnected;
-      return `<span class="chat-player-chip ${dc ? 'dc' : ''}">${esc(p.name)}${isMe ? ' (yo)' : ''}</span>`;
+      return `<span class="chat-player-chip ${dc ? 'dc' : ''}">${esc(p.name)}${isMe ? ' ' + t('chat.me') : ''}</span>`;
     }).join('');
   }
 
@@ -1073,8 +1184,8 @@ function toggleNotifications() {
           notifAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
           notifAudioCtx.resume();
         } catch (_) {}
-        try { new Notification('🔔 Notificaciones activadas', { body: 'Recibirás avisos del juego.', tag: 'notif-test' }); } catch (_) {}
-        showVoiceToast('🔔 Notificaciones activadas');
+        try { new Notification(t('nt.on'), { body: t('nt.onBody'), tag: 'notif-test' }); } catch (_) {}
+        showVoiceToast(t('nt.on'));
       }
     });
   } else {
@@ -1089,7 +1200,7 @@ function updateNotifButton() {
   if (!btn) return;
   const active = notifEnabled && Notification.permission === 'granted';
   btn.classList.toggle('notif-active', active);
-  btn.title = active ? 'Desactivar notificaciones' : 'Activar notificaciones';
+  btn.title = active ? t('nt.disable') : t('nt.enable');
   btn.textContent = active ? '🔔' : '🔕';
 }
 
@@ -1275,7 +1386,7 @@ function updateMusicButton() {
   const btn = document.getElementById('music-toggle-btn');
   if (!btn) return;
   btn.textContent = musicPlaying ? '🎵' : '🔇';
-  btn.title = musicPlaying ? 'Silenciar música' : 'Activar música';
+  btn.title = musicPlaying ? t('mu.mute') : t('mu.play');
   btn.classList.toggle('music-active', musicPlaying);
 }
 
@@ -1525,23 +1636,23 @@ function openSpotifyModal() {
             <div class="spotify-modal-track-artist">${esc(track.artist)}</div>
           </div>
         </div>`
-      : `<p class="spotify-modal-desc">Sin reproducción activa ahora mismo.</p>`;
+      : `<p class="spotify-modal-desc">${t('sp.nothing')}</p>`;
     card.innerHTML = `
       ${SPOTIFY_SVG_LARGE}
-      <div class="spotify-modal-connected">● Conectado a Spotify</div>
+      <div class="spotify-modal-connected">● ${t('sp.connected')}</div>
       ${trackHTML}
       <div class="spotify-modal-btns">
-        <button class="btn btn-ghost btn-sm" onclick="disconnectSpotify()">Desconectar</button>
-        <button class="btn btn-primary btn-sm" onclick="closeSpotifyModal()">Cerrar</button>
+        <button class="btn btn-ghost btn-sm" onclick="disconnectSpotify()">${t('ui.disconnect')}</button>
+        <button class="btn btn-primary btn-sm" onclick="closeSpotifyModal()">${t('ui.close')}</button>
       </div>`;
   } else {
     card.innerHTML = `
       ${SPOTIFY_SVG_LARGE}
-      <h3 class="spotify-modal-title">Conectar Spotify</h3>
-      <p class="spotify-modal-desc">Comparte lo que estás escuchando con los demás jugadores. Aparecerá en la barra superior.</p>
+      <h3 class="spotify-modal-title">${t('sp.connectTitle')}</h3>
+      <p class="spotify-modal-desc">${t('sp.desc')}</p>
       <div class="spotify-modal-btns">
-        <button class="btn spotify-connect-btn btn-sm" onclick="initiateSpotifyAuth()">Conectar cuenta</button>
-        <button class="btn btn-ghost btn-sm" onclick="closeSpotifyModal()">Cancelar</button>
+        <button class="btn spotify-connect-btn btn-sm" onclick="initiateSpotifyAuth()">${t('sp.connectBtn')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="closeSpotifyModal()">${t('ui.cancel')}</button>
       </div>`;
   }
   document.getElementById('spotify-modal').classList.remove('hidden');
@@ -1559,7 +1670,7 @@ function updateSpotifyButton() {
   const btn = document.getElementById('spotify-btn');
   if (!btn) return;
   btn.classList.toggle('spotify-active', isSpotifyConnected());
-  btn.title = isSpotifyConnected() ? 'Spotify conectado' : 'Conectar Spotify';
+  btn.title = isSpotifyConnected() ? t('sp.on') : t('sp.connectTitle');
 }
 
 function showSpotifyError(msg) {
@@ -1567,11 +1678,11 @@ function showSpotifyError(msg) {
   if (!card) return;
   card.innerHTML = `
     ${SPOTIFY_SVG_LARGE}
-    <h3 class="spotify-modal-title">Error de Spotify</h3>
+    <h3 class="spotify-modal-title">${t('sp.errTitle')}</h3>
     <p class="spotify-modal-desc" style="color:var(--color-danger,#e55)">${esc(msg)}</p>
     <div class="spotify-modal-btns">
-      <button class="btn spotify-connect-btn btn-sm" onclick="initiateSpotifyAuth()">Reintentar</button>
-      <button class="btn btn-ghost btn-sm" onclick="closeSpotifyModal()">Cerrar</button>
+      <button class="btn spotify-connect-btn btn-sm" onclick="initiateSpotifyAuth()">${t('ui.retry')}</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeSpotifyModal()">${t('ui.close')}</button>
     </div>`;
   document.getElementById('spotify-modal').classList.remove('hidden');
 }
@@ -1613,7 +1724,7 @@ async function connectLastfm() {
     const res  = await fetch(`${LASTFM_API_BASE}?method=user.getinfo&user=${encodeURIComponent(username)}&api_key=${LASTFM_API_KEY}&format=json`);
     const data = await res.json();
     if (data.error) {
-      if (errEl) errEl.textContent = 'Usuario no encontrado en Last.fm.';
+      if (errEl) errEl.textContent = t('lf.notFound');
       return;
     }
     localStorage.setItem('lastfm_username', data.user.name);
@@ -1621,7 +1732,7 @@ async function connectLastfm() {
     updateLastfmButton();
     openLastfmModal();
   } catch (e) {
-    if (errEl) errEl.textContent = 'Error de conexión. Intenta de nuevo.';
+    if (errEl) errEl.textContent = t('lf.netError');
   }
 }
 
@@ -1677,7 +1788,7 @@ function openLastfmModal() {
   if (username) {
     const raw   = spotifyTracksData[localUid];
     const track = raw?.source === 'lastfm' ? raw : null;
-    const trackLabel = track?.isPlaying ? 'Escuchando ahora' : 'Última escuchada';
+    const trackLabel = track?.isPlaying ? t('lf.now') : t('lf.last');
     const trackHTML = track
       ? `<div class="lastfm-modal-track">
           ${track.albumArt ? `<img class="lastfm-modal-art" src="${esc(track.albumArt)}" alt="">` : ''}
@@ -1687,25 +1798,25 @@ function openLastfmModal() {
             <div class="lastfm-modal-track-artist">${esc(track.artist)}</div>
           </div>
         </div>`
-      : `<p class="lastfm-modal-desc">Sin historial de Last.fm.</p>`;
+      : `<p class="lastfm-modal-desc">${t('lf.none')}</p>`;
     card.innerHTML = `
       ${LASTFM_SVG_LARGE}
-      <div class="lastfm-modal-connected">● Conectado como ${esc(username)}</div>
+      <div class="lastfm-modal-connected">● ${t('lf.as', { name: esc(username) })}</div>
       ${trackHTML}
       <div class="lastfm-modal-btns">
-        <button class="btn btn-ghost btn-sm" onclick="disconnectLastfm()">Desconectar</button>
-        <button class="btn btn-primary btn-sm" onclick="closeLastfmModal()">Cerrar</button>
+        <button class="btn btn-ghost btn-sm" onclick="disconnectLastfm()">${t('ui.disconnect')}</button>
+        <button class="btn btn-primary btn-sm" onclick="closeLastfmModal()">${t('ui.close')}</button>
       </div>`;
   } else {
     card.innerHTML = `
       ${LASTFM_SVG_LARGE}
-      <h3 class="lastfm-modal-title">Conectar Last.fm</h3>
-      <p class="lastfm-modal-desc">Introduce tu usuario de Last.fm para compartir lo que escuchas (funciona con Spotify, Apple Music, Tidal y más).</p>
-      <input id="lastfm-username-input" class="lastfm-username-input" type="text" placeholder="Tu usuario de Last.fm" autocomplete="off" onkeydown="if(event.key==='Enter')connectLastfm()">
+      <h3 class="lastfm-modal-title">${t('lf.connectTitle')}</h3>
+      <p class="lastfm-modal-desc">${t('lf.desc')}</p>
+      <input id="lastfm-username-input" class="lastfm-username-input" type="text" placeholder="${t('lf.placeholder')}" autocomplete="off" onkeydown="if(event.key==='Enter')connectLastfm()">
       <span id="lastfm-input-error" class="lastfm-input-error"></span>
       <div class="lastfm-modal-btns">
-        <button class="btn lastfm-connect-btn btn-sm" onclick="connectLastfm()">Conectar</button>
-        <button class="btn btn-ghost btn-sm" onclick="closeLastfmModal()">Cancelar</button>
+        <button class="btn lastfm-connect-btn btn-sm" onclick="connectLastfm()">${t('lf.connect')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="closeLastfmModal()">${t('ui.cancel')}</button>
       </div>`;
     setTimeout(() => document.getElementById('lastfm-username-input')?.focus(), 50);
   }
@@ -1726,7 +1837,7 @@ function updateLastfmButton() {
   btn.classList.toggle('lastfm-active', isLastfmConnected());
   btn.title = isLastfmConnected()
     ? `Last.fm: ${localStorage.getItem('lastfm_username')}`
-    : 'Conectar Last.fm';
+    : t('lf.connectTitle');
 }
 
 function notify(title, body) {
@@ -1841,22 +1952,21 @@ function playerName(state, pid) {
 function cardName(card) {
   if (!card) return '?';
   if (card.type === 'organ')    return ORGAN_NAME[card.color];
-  if (card.type === 'virus')    return card.color === 'multi' ? 'Virus multicolor' : `Virus ${COLOR_NAME[card.color]}`;
-  if (card.type === 'medicine') return card.color === 'multi' ? 'Medicina multicolor' : `Medicina ${COLOR_NAME[card.color]}`;
+  if (card.type === 'virus')    return card.color === 'multi' ? t('card.virusMulti') : t('card.virus', { c: COLOR_NAME[card.color] });
+  if (card.type === 'medicine') return card.color === 'multi' ? t('card.medMulti') : t('card.med', { c: COLOR_NAME[card.color] });
   return TREATMENTS[card.kind]?.name || '?';
 }
 
 // Short label printed at the bottom of a card
 function cardShortName(card) {
-  if (card.type === 'organ')     return card.color === 'multi' ? 'Comodín' : ORGAN_NAME[card.color];
+  if (card.type === 'organ')     return card.color === 'multi' ? t('card.wild') : ORGAN_NAME[card.color];
   if (card.type === 'treatment') return TREATMENTS[card.kind]?.name || '?';
   return COLOR_NAME[card.color];
 }
 
 // "su Corazón" when it is the actor's own organ, "el Corazón de Ana" otherwise
 function organRef(state, actorId, pid, organ) {
-  const name = ORGAN_NAME[organ.color];
-  return pid === actorId ? `su ${name}` : `el ${name} de ${playerName(state, pid)}`;
+  return { c: organ.color, n: pid === actorId ? null : playerName(state, pid) };
 }
 
 // Every legal place a contagion can send the actor's viruses: each infected organ
@@ -1977,6 +2087,8 @@ function legalMoves(state, uid) {
       for (const pid of others) moves.push({ kind: 'error', cid, pid });
     }
   }
+  // Guided first game: only the move the lesson asks for (tutorial.js)
+  if (LOCAL_GAME && uid === localUid && typeof tutorialFilter === 'function') return tutorialFilter(moves);
   return moves;
 }
 
@@ -2017,6 +2129,10 @@ function applyEffect(state, g, uid, move) {
   const allIds = state.players.map(p => p.id);
   const touched = [];
   let msg = '';
+  // What fx.js needs to animate this move on every screen (stored on lastAction.fx):
+  //   effect — what happened, target — the organ/player hit, moves — organs or viruses
+  //   that travelled from one slot ('pid|oid') to another
+  const fx = { effect: move.kind };
 
   const takeFromHand = cid => {
     const i = hand.findIndex(c => c.id === cid);
@@ -2036,23 +2152,29 @@ function applyEffect(state, g, uid, move) {
       const card = takeFromHand(move.cid);
       bodyOf(uid).push({ organ: card, viruses: [], medicines: [] });
       touched.push(`${uid}|${card.id}`);
-      msg = `🫀 ${name} colocó ${card.color === 'multi' ? 'un Órgano multicolor' : 'un ' + ORGAN_NAME[card.color]}.`;
+      fx.target = { pid: uid, color: card.color };
+      msg = L('log.organ', { a: name, o: card.color });
       break;
     }
     case 'virus': {
       const card = takeFromHand(move.cid);
       const slot = findSlot(move.pid, move.oid);
       const ref  = organRef(state, uid, move.pid, slot.organ);
+      fx.target = { pid: move.pid, color: slot.organ.color };
+      fx.virus  = card.color;
       if (slot.medicines.length === 1) {
         discard(slot.medicines.pop(), card);
-        msg = `🦠 ${name} destruyó la vacuna de ${ref}.`;
+        fx.effect = 'killVaccine';
+        msg = L('log.killVaccine', { a: name, r: ref });
       } else if (slot.viruses.length >= 1) {
         removeSlot(move.pid, move.oid);
         discard(slot.organ, ...slot.viruses, card);
-        msg = `💀 ${name} extirpó ${ref}.`;
+        fx.effect = 'destroy';
+        msg = L('log.destroy', { a: name, r: ref });
       } else {
         slot.viruses.push(card);
-        msg = `🦠 ${name} infectó ${ref}.`;
+        fx.effect = 'infect';
+        msg = L('log.infect', { a: name, r: ref });
       }
       touched.push(`${move.pid}|${move.oid}`);
       break;
@@ -2061,14 +2183,18 @@ function applyEffect(state, g, uid, move) {
       const card = takeFromHand(move.cid);
       const slot = findSlot(uid, move.oid);
       const ref  = organRef(state, uid, uid, slot.organ);
+      fx.target = { pid: uid, color: slot.organ.color };
       if (slot.viruses.length) {
         discard(slot.viruses.pop(), card);
-        msg = `💊 ${name} curó ${ref}.`;
+        fx.effect = 'cure';
+        msg = L('log.cure', { a: name, r: ref });
       } else if (!slot.medicines.length) {
         slot.medicines.push(card);
-        msg = `💉 ${name} vacunó ${ref}.`;
+        fx.effect = 'vaccinate';
+        msg = L('log.vaccinate', { a: name, r: ref });
       } else {
         slot.medicines.push(card);
+        fx.effect = 'immunize';
         // In the Vacunado/Inmune modes the medicines would otherwise pile up on immune
         // organs until none are left to play and the game can't end, so the organ keeps
         // an "immune" mark and both medicines go back into circulation.
@@ -2076,7 +2202,7 @@ function applyEffect(state, g, uid, move) {
           discard(...slot.medicines.splice(0));
           slot.immune = true;
         }
-        msg = `🛡️ ${name} inmunizó ${ref}.`;
+        msg = L('log.immunize', { a: name, r: ref });
       }
       touched.push(`${uid}|${move.oid}`);
       break;
@@ -2087,7 +2213,10 @@ function applyEffect(state, g, uid, move) {
       const ref  = organRef(state, uid, move.pid, slot.organ);
       bodyOf(uid).push(slot);
       touched.push(`${uid}|${move.oid}`);
-      msg = `🦹 ${name} robó ${ref}.`;
+      fx.effect = 'steal';
+      fx.target = { pid: move.pid, color: slot.organ.color };
+      fx.moves  = [{ from: `${move.pid}|${move.oid}`, to: `${uid}|${move.oid}`, color: slot.organ.color }];
+      msg = L('log.steal', { a: name, r: ref });
       break;
     }
     case 'transplant': {
@@ -2099,22 +2228,33 @@ function applyEffect(state, g, uid, move) {
       bodyOf(move.a.pid).push(sb);
       bodyOf(move.b.pid).push(sa);
       touched.push(`${move.a.pid}|${move.b.oid}`, `${move.b.pid}|${move.a.oid}`);
-      msg = `🔄 ${name} hizo un trasplante: ${refA} ⇄ ${refB}.`;
+      fx.effect = 'transplant';
+      fx.a = { pid: move.a.pid, color: sa.organ.color };
+      fx.b = { pid: move.b.pid, color: sb.organ.color };
+      fx.moves = [
+        { from: `${move.a.pid}|${move.a.oid}`, to: `${move.b.pid}|${move.a.oid}`, color: sa.organ.color },
+        { from: `${move.b.pid}|${move.b.oid}`, to: `${move.a.pid}|${move.b.oid}`, color: sb.organ.color }
+      ];
+      msg = L('log.transplant', { a: name, r: refA, r2: refB });
       break;
     }
     case 'contagion': {
       discard(takeFromHand(move.cid));
       const plan = contagionPlan(g.bodies, uid, allIds);
       const victims = [];
+      fx.effect = 'contagion';
+      fx.moves = [];
       for (const step of plan) {
         const from = findSlot(uid, step.fromOid);
         const to   = findSlot(step.toPid, step.toOid);
-        to.viruses.push(from.viruses.pop());
+        const virus = from.viruses.pop();
+        to.viruses.push(virus);
+        fx.moves.push({ from: `${uid}|${step.fromOid}`, to: `${step.toPid}|${step.toOid}`, color: virus.color });
         touched.push(`${uid}|${step.fromOid}`, `${step.toPid}|${step.toOid}`);
         const vn = playerName(state, step.toPid);
         if (!victims.includes(vn)) victims.push(vn);
       }
-      msg = `🤧 ${name} usó Contagio: pasó ${plan.length} virus a ${victims.join(', ') || 'nadie'}.`;
+      msg = L('log.contagion', { a: name, n: plan.length, v: victims });
       break;
     }
     case 'glove': {
@@ -2124,7 +2264,7 @@ function applyEffect(state, g, uid, move) {
         discard(...(g.hands[pid] || []));
         g.hands[pid] = [];
       }
-      msg = `🧤 ${name} usó Guante de látex: todos los demás tiran su mano y pierden su próximo turno.`;
+      msg = L('log.glove', { a: name });
       break;
     }
     case 'error': {
@@ -2132,22 +2272,28 @@ function applyEffect(state, g, uid, move) {
       const mine = bodyOf(uid), theirs = bodyOf(move.pid);
       g.bodies[uid] = theirs;
       g.bodies[move.pid] = mine;
+      fx.target = { pid: move.pid };
       for (const s of g.bodies[uid])      touched.push(`${uid}|${s.organ.id}`);
       for (const s of g.bodies[move.pid]) touched.push(`${move.pid}|${s.organ.id}`);
-      msg = `🔀 ${name} usó Error médico: cambió su cuerpo con el de ${playerName(state, move.pid)}.`;
+      msg = L('log.error', { a: name, b: playerName(state, move.pid) });
       break;
     }
     case 'discard': {
       for (const cid of move.cids) discard(takeFromHand(cid));
-      msg = `🗑️ ${name} descartó ${move.cids.length} carta${move.cids.length > 1 ? 's' : ''}.`;
+      fx.count = move.cids.length;
+      fx.cids  = [...move.cids];
+      // Turn timer ran out (extras.js): the game threw one card away for them
+      if (move.timeout) { msg = L('log.timeoutDiscard', { a: name }); break; }
+      msg =L(move.cids.length > 1 ? 'log.discardN' : 'log.discard1', { a: name, n: move.cids.length });
       break;
     }
     case 'pass': {
-      msg = `🧤 ${name} no tenía cartas y pierde el turno.`;
+      if (move.timeout) { msg = L('log.timeoutPass', { a: name }); break; }
+      msg = L('log.pass', { a: name });
       break;
     }
   }
-  return { msg, touched };
+  return { msg, touched, fx };
 }
 
 // Builds the full Firestore update for `uid` playing `move`:
@@ -2160,7 +2306,7 @@ function buildMoveUpdate(state, uid, move) {
     discardPile: [...(state.discardPile || [])]
   };
   const playedCard = move.cid ? (state.hands?.[uid] || []).find(c => c.id === move.cid) : null;
-  const { msg, touched } = applyEffect(state, g, uid, move);
+  const { msg, touched, fx } = applyEffect(state, g, uid, move);
 
   refillHand(g, g.hands[uid], HAND_SIZE);
 
@@ -2179,6 +2325,7 @@ function buildMoveUpdate(state, uid, move) {
       kind:    move.kind,
       card:    playedCard || null,
       touched,
+      fx,
       text:    msg
     },
     lastActivity: firebase.firestore.FieldValue.serverTimestamp()
@@ -2194,24 +2341,60 @@ function buildMoveUpdate(state, uid, move) {
     if (hasWon(g.bodies[p.id], winMode(state))) { winner = p; break; }
   }
 
+  // Match counts for the awards on the winner screen (G4)
+  update.stats = bumpMatchStats(state.stats, uid, fx);
+
   if (winner) {
-    log = addLog(log, `🏆 ¡${winner.name} consiguió ${WIN_MODES[winMode(state)].goal} y gana la partida!`);
+    log = addLog(log, L('log.win', { a: winner.name, m: winMode(state) }));
     Object.assign(update, {
       status: 'ended',
       winner: winner.id,
       winnerName: winner.name,
-      winnerReason: 'body'
+      winnerReason: 'body',
+      series: addSeriesWin(state.series, winner.name)
     });
   } else {
     update.currentPlayerIndex = (state.currentPlayerIndex + 1) % n;
+    update.turnStartedAt = firebase.firestore.FieldValue.serverTimestamp(); // for the turn timer (B2)
   }
   update.log = log;
   return update;
 }
 
+// ---- Match counts (G4) ----
+// Stored on the room as stats[pid] = { plays, viruses, destroyed, cured, meds, stolen,
+// tricks, hits }. Reset when a new game starts.
+function bumpMatchStats(stats, uid, fx) {
+  const s = clone(stats || {});
+  const me = s[uid] || (s[uid] = {});
+  const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+  const e = fx?.effect;
+  add(me, 'plays');
+  if (e === 'infect' || e === 'destroy' || e === 'killVaccine') add(me, 'viruses');
+  if (e === 'destroy') add(me, 'destroyed');
+  if (e === 'cure') add(me, 'cured');
+  if (e === 'cure' || e === 'vaccinate' || e === 'immunize') add(me, 'meds');
+  if (e === 'steal') add(me, 'stolen');
+  if (['transplant', 'contagion', 'glove', 'error'].includes(e)) add(me, 'tricks');
+  // whoever got hurt
+  const victims = new Set();
+  if (['infect', 'destroy', 'killVaccine', 'steal'].includes(e) && fx.target?.pid && fx.target.pid !== uid) victims.add(fx.target.pid);
+  if (e === 'contagion') for (const m of fx.moves || []) victims.add(m.to.split('|')[0]);
+  for (const v of victims) add(s[v] || (s[v] = {}), 'hits');
+  return s;
+}
+
+// Running score across rematches in the same room, keyed by player name (G4)
+function addSeriesWin(series, name) {
+  const s = { ...(series || {}) };
+  if (name) s[name] = (s[name] || 0) + 1;
+  return s;
+}
+
 // Runs a move for `actorId` (the local player or, on the host, a bot) inside a
 // transaction so it is checked against the freshest state before it is written.
 async function runMove(actorId, move) {
+  if (LOCAL_GAME) return runLocalMove(actorId, move);
   const ref = db.collection(ROOMS).doc(currentRoomId);
   return db.runTransaction(async tx => {
     const snap = await tx.get(ref);
@@ -2223,6 +2406,26 @@ async function runMove(actorId, move) {
     tx.update(ref, buildMoveUpdate(state, actorId, move));
     return true;
   });
+}
+
+// ---- Local games (the guided first game, tutorial.js) ----
+// The game state lives only in memory: moves are applied here and the screen is
+// redrawn, nothing is written to Firestore.
+let LOCAL_GAME = false;
+
+function runLocalMove(actorId, move) {
+  const state = roomState;
+  if (!state || state.status !== 'playing') return false;
+  if (state.players[state.currentPlayerIndex]?.id !== actorId) return false;
+  if (!isMoveLegal(state, actorId, move)) return false;
+  if (typeof tutorialAllows === 'function' && !tutorialAllows(state, actorId, move)) return false;
+  const update = buildMoveUpdate(state, actorId, move);
+  delete update.lastActivity;
+  delete update.turnStartedAt;
+  roomState = { ...state, ...update };
+  if (typeof tutorialAfterMove === 'function') tutorialAfterMove(actorId, move);
+  setTimeout(() => { if (LOCAL_GAME && roomState) onRoomUpdate(roomState); }, 0);
+  return true;
 }
 
 // ============================================================
@@ -2266,13 +2469,13 @@ function checkNotifications(state) {
 
   if (prev.status === 'lobby' && state.status === 'playing') {
     const first = state.players[state.currentPlayerIndex];
-    notify('¡La partida comenzó!', `${first?.name || '?'} va primero.`);
+    notify(t('nt.started'), t('nt.first', { name: first?.name || '?' }));
     return;
   }
   if (prev.status !== 'ended' && state.status === 'ended') {
     const won = state.winner === localUid;
-    notify(won ? '🏆 ¡Ganaste!' : '🦠 Partida terminada',
-           won ? '¡Felicidades!' : `Ganó ${state.winnerName || '?'}`);
+    notify(won ? t('nt.won') : t('nt.over'),
+           won ? t('nt.congrats') : t('nt.whoWon', { name: state.winnerName || '?' }));
     return;
   }
   if (state.status !== 'playing') return;
@@ -2281,12 +2484,12 @@ function checkNotifications(state) {
   const la = state.lastAction;
   if (la && la.id !== prev.lastActionId && la.by !== localUid &&
       (la.touched || []).some(k => k.startsWith(localUid + '|'))) {
-    notify('🦠 ¡Te atacaron!', la.text);
+    notify(t('nt.attacked'), logText(la.text));
     return;
   }
   if (prev.currentPlayerIndex !== state.currentPlayerIndex &&
       state.players[state.currentPlayerIndex]?.id === localUid) {
-    notify('¡Es tu turno!', 'Juega una carta o descarta.');
+    notify(t('nt.yourTurn'), t('nt.yourTurnBody'));
   }
 }
 
@@ -2294,7 +2497,35 @@ function checkNotifications(state) {
 // RENDER HELPERS — cards and bodies
 // ============================================================
 
-function iconSVG(type, color, cls = '') {
+// ---- Organ faces (idea R2) ----
+// Each organ wears a face that shows how it is doing:
+//   happy (healthy / vaccinated), sick (infected), cool (immune, sunglasses),
+//   scared (you are holding a virus that can hit it).
+// Faces are drawn around (0,0) and placed on each organ's widest part.
+const FACE_SPOT = { red: [24, 21, 1], blue: [24, 23, .95], green: [27, 30, .95], yellow: [24, 24, .78], multi: [24, 24, 1] };
+const FACE_INK  = '#1b1030';
+const FACES = {
+  happy:  `<circle cx="-5" cy="-2" r="2.2"/><circle cx="5" cy="-2" r="2.2"/>
+           <path d="M-4 3q4 4 8 0" fill="none" stroke="${FACE_INK}" stroke-width="1.9" stroke-linecap="round"/>`,
+  sick:   `<path d="M-7.5-4l4.5 2M7.5-4l-4.5 2" stroke="${FACE_INK}" stroke-width="1.7" stroke-linecap="round"/>
+           <circle cx="-5" cy="0" r="1.6"/><circle cx="5" cy="0" r="1.6"/>
+           <path d="M-4.5 6q2.2-2.4 4.5 0t4.5 0" fill="none" stroke="${FACE_INK}" stroke-width="1.7" stroke-linecap="round"/>
+           <path d="M9.5-9c1.3 2 2 3.1 2 4a2 2 0 0 1-4 0c0-.9.7-2 2-4z" fill="#7fd3ff"/>`,
+  cool:   `<rect x="-9" y="-5" width="7.6" height="5" rx="2.2"/><rect x="1.4" y="-5" width="7.6" height="5" rx="2.2"/>
+           <path d="M-1.4-3.4h2.8" stroke="${FACE_INK}" stroke-width="1.6"/>
+           <path d="M-6.5-4l2-1" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+           <path d="M-3 4q3.5 2.5 6.5-.5" fill="none" stroke="${FACE_INK}" stroke-width="1.8" stroke-linecap="round"/>`,
+  scared: `<circle cx="-5" cy="-2" r="3" fill="#fff"/><circle cx="5" cy="-2" r="3" fill="#fff"/>
+           <circle cx="-5" cy="-1.6" r="1.3"/><circle cx="5" cy="-1.6" r="1.3"/>
+           <ellipse cx="0" cy="5" rx="2.4" ry="3"/>`
+};
+function faceSVG(face, color) {
+  if (!face || !FACES[face]) return '';
+  const [x, y, s] = FACE_SPOT[color] || FACE_SPOT.multi;
+  return `<g class="organ-face face-${face}" transform="translate(${x} ${y}) scale(${s})" fill="${FACE_INK}">${FACES[face]}</g>`;
+}
+
+function iconSVG(type, color, cls = '', face = null) {
   const fill = color === 'multi' ? 'url(#vg-rainbow)' : COLOR_HEX[color];
   let inner;
   if (type === 'organ') {
@@ -2302,8 +2533,9 @@ function iconSVG(type, color, cls = '') {
       // multicolour organ: the four organs in a 2×2 grid
       ? COLORS.map((c, i) =>
           `<g transform="translate(${(i % 2) * 24} ${Math.floor(i / 2) * 24}) scale(.5)" fill="${COLOR_HEX[c]}">${ORGAN_PATHS[c]}</g>`
-        ).join('')
+        ).join('') + (face ? `<circle cx="24" cy="24" r="10" fill="#fbfbf7" stroke="${FACE_INK}" stroke-width="1"/>` : '')
       : `<g fill="${fill}">${ORGAN_PATHS[color]}</g>`;
+    inner += faceSVG(face, color);
   } else if (type === 'virus') {
     inner = `<g fill="${fill}" stroke="${fill}">${VIRUS_PATH}</g>`;
   } else {
@@ -2317,9 +2549,14 @@ function cardHTML(card, extraCls = '', attrs = '') {
   const t = card.type;
   const art = t === 'treatment'
     ? `<span class="vc-emoji">${TREATMENTS[card.kind]?.icon || '?'}</span>`
-    : iconSVG(t, card.color);
+    : iconSVG(t, card.color, '', t === 'organ' ? 'happy' : null);
   const colorCls = t === 'treatment' ? 'c-none' : `c-${card.color}`;
+  // Y3: viruses and medicines only differ by colour, so with the colour-blind switch on
+  // they also show the shape of the organ they match (hidden otherwise, via CSS)
+  const cbMark = (t === 'virus' || t === 'medicine') && card.color !== 'multi'
+    ? `<span class="cb-mark">${iconSVG('organ', card.color)}</span>` : '';
   return `<div class="vcard vc-${t} ${colorCls} ${extraCls}" ${attrs} title="${esc(cardName(card))}">
+    ${cbMark}
     <span class="vc-type">${TYPE_LABEL[t]}</span>
     <span class="vc-art">${art}</span>
     <span class="vc-name">${esc(cardShortName(card))}</span>
@@ -2332,6 +2569,9 @@ function cardHTML(card, extraCls = '', attrs = '') {
 //   opts.picked  — 'pid|oid' already chosen (first organ of a transplant)
 function bodyHTML(state, pid, opts = {}) {
   const body = state.bodies?.[pid] || [];
+  // Holding a virus? Then every organ it can hit looks scared.
+  const held = selCid && (state.hands?.[localUid] || []).find(c => c.id === selCid);
+  const virusHeld = held?.type === 'virus';
   return BODY_ORDER.map(color => {
     const slot = body.find(s => s.organ.color === color);
     if (!slot) {
@@ -2344,11 +2584,16 @@ function bodyHTML(state, pid, opts = {}) {
     const flash = flashKeys.has(key) && Date.now() < flashUntil;
     const tokens = slot.viruses.map(v => iconSVG('virus', v.color, 'tok')).join('')
                  + slot.medicines.map(m => iconSVG('medicine', m.color, 'tok')).join('');
-    const label = `${ORGAN_NAME[color]}${st === 'immune' ? ' (inmune)' : st === 'vaccinated' ? ' (vacunado)' : st === 'infected' ? ' (infectado)' : ''}`;
-    return `<div class="organ-slot c-${color} st-${st}${isTarget ? ' targetable' : ''}${isPicked ? ' picked' : ''}${flash ? ' flash' : ''}"
-      title="${esc(label)}"${isTarget ? ` onclick="event.stopPropagation();handleSlotClick('${esc(pid)}','${esc(slot.organ.id)}')"` : ''}>
-      ${iconSVG('organ', color)}
+    const label = `${ORGAN_NAME[color]}${st === 'free' ? '' : ` (${t('st.' + st)})`}`;
+    const face = (isTarget && virusHeld) ? 'scared'
+               : st === 'immune' ? 'cool'
+               : st === 'infected' ? 'sick'
+               : 'happy';
+    return `<div class="organ-slot c-${color} st-${st}${isTarget ? ' targetable' : ''}${isPicked ? ' picked' : ''}${flash ? ' flash' : ''}${face === 'scared' ? ' scared' : ''}"
+      data-key="${esc(key)}" title="${esc(label)}"${isTarget ? ` onclick="event.stopPropagation();handleSlotClick('${esc(pid)}','${esc(slot.organ.id)}')"` : ''}>
+      ${iconSVG('organ', color, '', face)}
       ${tokens ? `<span class="slot-tokens">${tokens}</span>` : ''}
+      ${isTarget && opts.preview?.get(key) ? `<span class="slot-preview pv-${opts.preview.get(key)}">${esc(t('pv.' + opts.preview.get(key)))}</span>` : ''}
       ${st === 'immune' ? '<span class="slot-badge">🔒</span>' : ''}
     </div>`;
   }).join('');
@@ -2366,6 +2611,7 @@ let moveInFlight = false;
 let flashKeys   = new Set(); // organs touched by the latest action
 let flashUntil  = 0;
 let lastFlashId = null;
+let fxReady     = false;     // false until the first game draw after (re)joining a room
 
 function clearSelection() {
   selCid = null;
@@ -2391,10 +2637,14 @@ function selectedMoves(state) {
 // Which organs / players can be clicked for the current selection
 function currentTargets(state) {
   const slots = new Set(), players = new Set();
+  const preview = new Map();   // B5: 'pid|oid' -> what playing there would do (fx effect name)
   const moves = selectedMoves(state);
   for (const m of moves) {
     if (m.kind === 'virus' || m.kind === 'medicine' || m.kind === 'thief') {
       slots.add(`${m.pid}|${m.oid}`);
+      // Try the move on a copy of the bodies to see the result
+      const g = { hands: clone(state.hands || {}), bodies: clone(state.bodies || {}), drawPile: [], discardPile: [] };
+      preview.set(`${m.pid}|${m.oid}`, applyEffect(state, g, localUid, m).fx.effect);
     } else if (m.kind === 'transplant') {
       const a = `${m.a.pid}|${m.a.oid}`, b = `${m.b.pid}|${m.b.oid}`;
       if (!selFirst) { slots.add(a); slots.add(b); }
@@ -2404,7 +2654,8 @@ function currentTargets(state) {
       players.add(m.pid);
     }
   }
-  return { slots, players };
+  for (const k of slots) if (!preview.has(k)) preview.set(k, 'transplant');
+  return { slots, players, preview };
 }
 
 // ============================================================
@@ -2413,13 +2664,18 @@ function currentTargets(state) {
 
 function renderGame(state) {
   syncSelection(state);
+  const firstDraw = !fxReady;   // first draw after (re)joining: show, don't celebrate
 
   // Flash the organs the latest action touched (once per action)
   const la = state.lastAction;
+  let fxBefore = null;
   if (la && la.id !== lastFlashId) {
     lastFlashId = la.id;
     flashKeys = new Set(la.touched || []);
     flashUntil = Date.now() + 1800;
+    // Measure the board before it redraws so fx.js knows where moved/destroyed
+    // organs were. Skipped on the first draw after joining (no replay of old moves).
+    if (fxReady) fxBefore = FX.snapshot();
   }
 
   const targets = currentTargets(state);
@@ -2433,6 +2689,13 @@ function renderGame(state) {
   renderEndVoteStatus(state);
   renderChatPanel(state);
   renderSpeechBubbles(state);
+
+  // Play the flying card / spotlight / impact for the new action (fx.js)
+  if (fxBefore) FX.onAction(state, la, fxBefore);
+  fxReady = true;
+
+  // Turn banner, danger alert, turn timer… (extras.js)
+  if (typeof afterGameRender === 'function') afterGameRender(state, firstDraw);
 }
 
 function renderOpponents(state, targets) {
@@ -2452,17 +2715,20 @@ function renderOpponents(state, targets) {
     const hasVoice = !!peerConns[p.id];
     const backs = Array(Math.min(p.cardCount || 0, HAND_SIZE)).fill('<span class="mini-back"></span>').join('');
     const done = Math.min(progressCount(state.bodies?.[p.id], winMode(state)), ORGANS_TO_WIN);
-    return `<div class="opponent ${isCurrent ? 'active-player' : ''} ${p.disconnected ? 'player-disconnected' : ''}
+    const nearWin = done === ORGANS_TO_WIN - 1;   // B3: one organ away — pulses red
+    return `<div class="opponent ${isCurrent ? 'active-player' : ''} ${nearWin ? 'near-win' : ''} ${p.disconnected ? 'player-disconnected' : ''}
                 ${speakingStates[p.id] ? 'voice-speaking' : ''} ${isTarget ? 'targetable-player' : ''}"
                 data-uid="${esc(p.id)}"${isTarget ? ` onclick="handlePlayerClick('${esc(p.id)}')"` : ''}>
       <div class="opp-head">
         <span class="opponent-name">${esc(p.name)}</span>
         ${hasVoice ? '<span class="voice-mic-icon">🎤</span>' : ''}
-        ${p.disconnected ? '<span class="dc-badge">desconectado</span>' : ''}
+        ${p.disconnected ? `<span class="dc-badge">${t('lob.dc')}</span>` : ''}
+        ${!p.disconnected && !p.isAI && presenceMissingSince[p.id]
+          ? `<span class="rc-badge" data-since="${presenceMissingSince[p.id]}" data-turn="${isCurrent ? 1 : 0}">${esc(t('rc.label'))}</span>` : ''}
       </div>
-      <div class="body-row mini">${bodyHTML(state, p.id, { targets: targets.slots, picked: selFirst })}</div>
+      <div class="body-row mini">${bodyHTML(state, p.id, { targets: targets.slots, picked: selFirst, preview: targets.preview })}</div>
       <div class="opp-foot">
-        <span class="opp-backs">${backs || '<span class="opp-nocards">sin cartas</span>'}</span>
+        <span class="opp-backs">${backs || `<span class="opp-nocards">${t('g.oppNoCards')}</span>`}</span>
         <span class="opp-health" title="${esc(WIN_MODES[winMode(state)].goal)}">${done}/${ORGANS_TO_WIN} ${WIN_MODES[winMode(state)].icon}</span>
       </div>
     </div>`;
@@ -2470,11 +2736,11 @@ function renderOpponents(state, targets) {
 }
 
 function renderPiles(state) {
-  document.getElementById('draw-count').textContent = `Mazo · ${(state.drawPile || []).length}`;
+  document.getElementById('draw-count').textContent = t('g.deck', { n: (state.drawPile || []).length });
   const top = (state.discardPile || []).at(-1);
   document.getElementById('discard-top').innerHTML = top
-    ? cardHTML(top, 'pile-card')
-    : '<div class="vcard-empty">Vacío</div>';
+    ? cardHTML(top, 'pile-card', `data-cid="${esc(top.id)}"`)
+    : `<div class="vcard-empty">${t('g.empty')}</div>`;
 }
 
 function renderStatus(state) {
@@ -2485,23 +2751,23 @@ function renderStatus(state) {
   el.classList.toggle('other-turn', !myTurn);
 
   if (!myTurn) {
-    el.textContent = `Turno de ${current?.name || '?'}`;
+    el.textContent = t('g.turnOf', { name: current?.name || '?' });
     return;
   }
   const myHand = state.hands?.[localUid] || [];
-  if (!myHand.length) { el.textContent = '🧤 Te quedaste sin cartas: pierdes este turno.'; return; }
-  if (discardMode)    { el.textContent = '🗑️ Elige de 1 a 3 cartas para descartar.'; return; }
+  if (!myHand.length) { el.textContent = t('g.noCards'); return; }
+  if (discardMode)    { el.textContent = t('g.discardPick'); return; }
 
   const card = myHand.find(c => c.id === selCid);
-  if (!card) { el.textContent = '✨ ¡Tu turno! Juega una carta o descarta.'; return; }
+  if (!card) { el.textContent = t('g.yourTurn'); return; }
   const kind = card.type === 'treatment' ? card.kind : card.type;
   el.textContent = {
-    virus:      '🦠 Elige un órgano rival para infectar.',
-    medicine:   '💊 Elige uno de tus órganos.',
-    thief:      '🦹 Elige el órgano que quieres robar.',
-    transplant: selFirst ? '🔄 Ahora elige el segundo órgano.' : '🔄 Elige el primer órgano del trasplante.',
-    error:      '🔀 Elige con quién cambiar tu cuerpo.'
-  }[kind] || '✨ ¡Tu turno!';
+    virus:      t('pick.virus'),
+    medicine:   t('pick.medicine'),
+    thief:      t('pick.thief'),
+    transplant: selFirst ? t('pick.transplant2') : t('pick.transplant1'),
+    error:      t('pick.error')
+  }[kind] || t('g.yourTurnShort');
 }
 
 function renderTurnActions(state) {
@@ -2509,23 +2775,25 @@ function renderTurnActions(state) {
   if (!isMyTurn(state)) { el.innerHTML = ''; return; }
   const myHand = state.hands?.[localUid] || [];
   if (!myHand.length) {
-    el.innerHTML = `<button class="btn btn-primary btn-sm" onclick="handlePassTurn()">Robar 3 cartas</button>`;
+    el.innerHTML = `<button class="btn btn-primary btn-sm" onclick="handlePassTurn()">${t('g.draw3')}</button>`;
   } else if (discardMode) {
     el.innerHTML = `
-      <button class="btn btn-danger btn-sm" onclick="confirmDiscard()" ${discardSel.length ? '' : 'disabled'}>Descartar ${discardSel.length || ''}</button>
-      <button class="btn btn-ghost btn-sm" onclick="cancelSelection()">Cancelar</button>`;
+      <button class="btn btn-danger btn-sm" onclick="confirmDiscard()" ${discardSel.length ? '' : 'disabled'}>${t('g.discardN', { n: discardSel.length || '' })}</button>
+      <button class="btn btn-ghost btn-sm" onclick="cancelSelection()">${t('ui.cancel')}</button>`;
   } else if (selCid) {
-    el.innerHTML = `<button class="btn btn-ghost btn-sm" onclick="cancelSelection()">Cancelar</button>`;
+    el.innerHTML = `<button class="btn btn-ghost btn-sm" onclick="cancelSelection()">${t('ui.cancel')}</button>`;
   } else {
-    el.innerHTML = `<button class="btn btn-secondary btn-sm" onclick="startDiscard()">🗑️ Descartar cartas</button>`;
+    el.innerHTML = `<button class="btn btn-secondary btn-sm" onclick="startDiscard()">${t('g.discardBtn')}</button>`;
   }
 }
 
 function renderMyBody(state, targets) {
   const body = state.bodies?.[localUid] || [];
-  document.getElementById('my-body').innerHTML = bodyHTML(state, localUid, { targets: targets.slots, picked: selFirst });
-  document.getElementById('my-health').textContent =
-    `${WIN_MODES[winMode(state)].icon} ${Math.min(progressCount(body, winMode(state)), ORGANS_TO_WIN)}/${ORGANS_TO_WIN} órganos ${WIN_MODES[winMode(state)].unit}`;
+  document.getElementById('my-body').innerHTML = bodyHTML(state, localUid, { targets: targets.slots, picked: selFirst, preview: targets.preview });
+  const myHealth = document.getElementById('my-health');
+  myHealth.classList.toggle('near-win', Math.min(progressCount(body, winMode(state)), ORGANS_TO_WIN) === ORGANS_TO_WIN - 1);
+  myHealth.textContent =
+    t('g.health', { i: WIN_MODES[winMode(state)].icon, n: Math.min(progressCount(body, winMode(state)), ORGANS_TO_WIN), t: ORGANS_TO_WIN, u: WIN_MODES[winMode(state)].unit });
 }
 
 function renderHand(state) {
@@ -2542,12 +2810,13 @@ function renderHand(state) {
       selCid === card.id ? 'selected' : '',
       discardSel.includes(card.id) ? 'discard-pick' : ''
     ].join(' ');
-    const hint = myTurn && !discardMode && !playable ? '<span class="vc-hint">sin jugada</span>' : '';
-    return `<div class="hand-slot">${cardHTML(card, cls, myTurn ? `onclick="handleCardClick('${esc(card.id)}')"` : '')}${hint}</div>`;
-  }).join('') || '<p class="muted hand-empty">Sin cartas</p>';
+    const hint = myTurn && !discardMode && !playable ? `<span class="vc-hint">${t('g.noMove')}</span>` : '';
+    const attrs = `data-cid="${esc(card.id)}"` + (myTurn ? ` onclick="handleCardClick('${esc(card.id)}')"` : '');
+    return `<div class="hand-slot">${cardHTML(card, cls, attrs)}${hint}</div>`;
+  }).join('') || `<p class="muted hand-empty">${t('g.noCardsHand')}</p>`;
 
   document.getElementById('hand-label').textContent =
-    myTurn ? 'Tu mano — toca una carta' : `Tu mano (${myHand.length})`;
+    myTurn ? t('g.handPick') : t('g.hand', { n: myHand.length });
   handEl.closest('.hand-area').classList.toggle('my-turn', myTurn);
 
   // Turn order bar: previous / current / next
@@ -2558,12 +2827,12 @@ function renderHand(state) {
     const prevName = esc(state.players[(cur - 1 + n) % n]?.name || '—');
     const nextName = esc(state.players[(cur + 1) % n]?.name || '—');
     const center = myTurn
-      ? `<span class="toi-label" style="color:rgba(255,255,255,.3)">tu turno</span>`
+      ? `<span class="toi-label" style="color:rgba(255,255,255,.3)">${t('g.yourTurnLow')}</span>`
       : `<span class="toi-current">${esc(state.players[cur]?.name || '—')}</span>`;
     toiEl.innerHTML =
-      `<span class="toi-item"><span class="toi-arrow">←</span><span class="toi-label toi-prev-label">anterior</span><span class="toi-name toi-prev-name">${prevName}</span></span>` +
+      `<span class="toi-item"><span class="toi-arrow">←</span><span class="toi-label toi-prev-label">${t('g.prev')}</span><span class="toi-name toi-prev-name">${prevName}</span></span>` +
       center +
-      `<span class="toi-item"><span class="toi-name toi-next-name">${nextName}</span><span class="toi-label toi-next-label">siguiente</span><span class="toi-arrow">→</span></span>`;
+      `<span class="toi-item"><span class="toi-name toi-next-name">${nextName}</span><span class="toi-label toi-next-label">${t('g.next')}</span><span class="toi-arrow">→</span></span>`;
     toiEl.classList.remove('hidden');
   } else {
     toiEl.classList.add('hidden');
@@ -2574,12 +2843,7 @@ function renderLog(state) {
   const el = document.getElementById('game-log');
   el.innerHTML = [...(state.log || [])].reverse()
     .map(msg => {
-      const cls = /extirpó|infectó|destruyó la vacuna|Contagio/.test(msg) ? ' log-attack'
-                : /curó|vacunó|inmunizó/.test(msg)                      ? ' log-heal'
-                : /robó|trasplante|Error médico|Guante/.test(msg)        ? ' log-swap'
-                : /gana/.test(msg)                                       ? ' log-win'
-                : '';
-      return `<div class="log-entry${cls}">${colorizeLog(msg)}</div>`;
+      return `<div class="log-entry${logClass(msg)}">${colorizeLog(logText(msg))}</div>`;
     })
     .join('');
   el.scrollTop = 0;
@@ -2604,7 +2868,7 @@ async function handleCardClick(cid) {
   const moves = legalMoves(state, localUid).filter(m => m.cid === cid);
   if (!card) return;
   if (!moves.length) {
-    showVoiceToast(`${cardName(card)}: no hay dónde jugarla ahora. Puedes descartarla.`);
+    showVoiceToast(t('g.cantPlay', { card: cardName(card) }));
     return;
   }
 
@@ -2614,8 +2878,8 @@ async function handleCardClick(cid) {
   if (kind === 'glove' || kind === 'contagion') {
     selCid = cid;
     renderGame(state);
-    const t = TREATMENTS[kind];
-    const ok = await showDrawConfirm('white', t.icon, `¿Usar ${t.name}?`, t.desc, 'Usar', 'Cancelar');
+    const tr = TREATMENTS[kind];
+    const ok = await showDrawConfirm('white', tr.icon, t('g.useQ', { name: tr.name }), tr.desc, t('g.use'), t('ui.cancel'));
     if (ok) submitMove(moves[0]);
     else cancelSelection();
     return;
@@ -2657,8 +2921,8 @@ async function handlePlayerClick(pid) {
   if (!state || !selCid || moveInFlight) return;
   const m = selectedMoves(state).find(m => m.kind === 'error' && m.pid === pid);
   if (!m) return;
-  const ok = await showDrawConfirm('red', '🔀', '¿Usar Error médico?',
-    `Cambiarás todo tu cuerpo con el de ${playerName(state, pid)}.`, 'Cambiar', 'Cancelar');
+  const ok = await showDrawConfirm('red', '🔀', t('g.useQ', { name: TREATMENTS.error.name }),
+    t('g.swapBody', { name: playerName(state, pid) }), t('g.swap'), t('ui.cancel'));
   if (ok) submitMove(m);
 }
 
@@ -2685,13 +2949,14 @@ function handlePassTurn() {
 async function submitMove(move) {
   if (moveInFlight) return;
   moveInFlight = true;
+  FX.noteHand();   // where my cards are, so the played one flies from its real spot
   clearSelection();
   try {
     const ok = await runMove(localUid, move);
-    if (!ok) showVoiceToast('Esa jugada ya no es válida.');
+    if (!ok) showVoiceToast(t('g.invalid'));
   } catch (e) {
     console.error('submitMove failed:', e);
-    showVoiceToast('No se pudo jugar. Intenta de nuevo.');
+    showVoiceToast(t('g.failed'));
   } finally {
     moveInFlight = false;
     if (roomState?.status === 'playing') renderGame(roomState);
@@ -2727,8 +2992,8 @@ function showDrawConfirm(accent, icon, title, message, okLabel, cancelLabel, thi
     const okBtn    = document.getElementById('draw-confirm-ok');
     const canBtn   = document.getElementById('draw-confirm-cancel');
     const thirdBtn = document.getElementById('draw-confirm-third');
-    okBtn.textContent  = okLabel     || 'Aceptar';
-    canBtn.textContent = cancelLabel || 'Cancelar';
+    okBtn.textContent  = okLabel     || t('ui.ok');
+    canBtn.textContent = cancelLabel || t('ui.cancel');
     if (thirdLabel) {
       thirdBtn.textContent = thirdLabel;
       thirdBtn.classList.remove('hidden');
@@ -2819,12 +3084,13 @@ async function handleLeaveLobby() {
 }
 
 async function handleLeaveGame() {
+  if (LOCAL_GAME) { endTutorial(); return; }
   if (!roomState || !currentRoomId) { showScreen('landing'); return; }
   const ok = await showDrawConfirm(
     'red', '🚪',
-    '¿Seguro que quieres salir?',
-    'Si sales ahora no podrás ver la puntuación final ni serás incluido en el marcador. Si quieres terminar la partida y ver los resultados, vota para finalizar.',
-    'Salir', 'Quedarme', 'Votar Terminar'
+    t('g.leaveQ'),
+    t('g.leaveBody'),
+    t('g.leave'), t('g.stay'), t('g.voteEnd')
   );
   if (ok === 'third') { handleEndGameVote(); return; }
   if (!ok) return;
@@ -2845,7 +3111,7 @@ async function handleLeaveGame() {
     ...myBody.flatMap(s => [s.organ, ...s.viruses, ...s.medicines])
   ];
   const newEndVotes = (state.endVotes || []).filter(id => id !== localUid);
-  const leaveLog = addLog(state.log, `${localName} salió de la partida.`);
+  const leaveLog = addLog(state.log, L('log.left', { a: localName }));
 
   clearSpotifyTrackFromRoom();
   teardownPresence();
@@ -2868,8 +3134,9 @@ async function handleLeaveGame() {
       winner: winner.id,
       winnerName: winner.name,
       winnerReason: 'lastPlayer',
+      series: addSeriesWin(state.series, winner.name),
       endVotes: newEndVotes,
-      log: addLog(leaveLog, `¡${winner.name} gana por ser el último jugador!`)
+      log: addLog(leaveLog, L('log.lastPlayer', { a: winner.name }))
     });
     return;
   }
@@ -2888,6 +3155,7 @@ async function handleLeaveGame() {
     bodies: newBodies,
     discardPile: newDiscard,
     currentPlayerIndex: newIdx,
+    ...(myIdx === state.currentPlayerIndex ? { turnStartedAt: firebase.firestore.FieldValue.serverTimestamp() } : {}),
     endVotes: newEndVotes,
     log: leaveLog,
     lastActivity: firebase.firestore.FieldValue.serverTimestamp()
@@ -2910,7 +3178,7 @@ async function handleEndGameVote() {
   const hasVoted = votes.includes(localUid);
 
   if (hasVoted) {
-    const log = addLog(state.log, `${localName} retiró su voto para terminar.`);
+    const log = addLog(state.log, L('log.withdraw', { a: localName }));
     await db.collection(ROOMS).doc(currentRoomId).update({
       endVotes: firebase.firestore.FieldValue.arrayRemove(localUid),
       log,
@@ -2918,7 +3186,7 @@ async function handleEndGameVote() {
     });
   } else {
     const log = addLog(state.log,
-      `${localName} propone terminar (${votes.length + 1}/${state.players.filter(p => !p.disconnected).length}).`);
+      L('log.propose', { a: localName, n: votes.length + 1, t: state.players.filter(p => !p.disconnected && !p.isAI).length }));
     await db.collection(ROOMS).doc(currentRoomId).update({
       endVotes: firebase.firestore.FieldValue.arrayUnion(localUid),
       log,
@@ -2934,11 +3202,11 @@ function renderEndVoteStatus(state) {
   const hasVoted = votes.includes(localUid);
 
   statusEl.textContent = votes.length > 0
-    ? `${votes.length}/${state.players.filter(p => !p.disconnected).length} quieren terminar`
+    ? t('g.votes', { n: votes.length, t: state.players.filter(p => !p.disconnected && !p.isAI).length })
     : '';
 
   if (btn) {
-    btn.textContent = hasVoted ? 'Retirar voto' : 'Terminar';
+    btn.textContent = hasVoted ? t('g.withdraw') : t('g.end');
     btn.classList.toggle('btn-voted', hasVoted);
   }
 }
@@ -2957,14 +3225,14 @@ function renderWinner(state) {
   document.getElementById('winner-error')?.classList.add('hidden');
 
   if (reason === 'vote') {
-    titleEl.textContent = '🤝 ¡Partida terminada!';
-    nameEl.textContent  = `${state.winnerName || '?'} ganó con más órganos ${WIN_MODES[winMode(state)].unit}`;
+    titleEl.textContent = t('w.vote');
+    nameEl.textContent  = t('w.voteName', { name: state.winnerName || '?', u: WIN_MODES[winMode(state)].unit });
   } else if (reason === 'lastPlayer') {
-    titleEl.textContent = '🏆 ¡Último en pie!';
+    titleEl.textContent = t('w.last');
     nameEl.textContent  = state.winnerName || '?';
   } else {
-    titleEl.textContent = { healthy: '🎉 ¡Cuerpo sano!', vaccinated: '💉 ¡Cuerpo vacunado!', immune: '🔒 ¡Cuerpo inmune!' }[winMode(state)];
-    nameEl.textContent  = `${state.winnerName || '?'} gana`;
+    titleEl.textContent = t('w.' + winMode(state));
+    nameEl.textContent  = t('w.wins', { name: state.winnerName || '?' });
   }
 
   // Final bodies of everyone, winner first
@@ -2983,6 +3251,9 @@ function renderWinner(state) {
   } else {
     standingsEl.classList.add('hidden');
   }
+
+  // Confetti, awards, series score, my stats + badges (extras.js)
+  if (typeof afterWinnerRender === 'function') afterWinnerRender(state);
 }
 
 function showJoinAnother() {
@@ -2991,14 +3262,14 @@ function showJoinAnother() {
 
 async function handleJoinAnother() {
   const code = document.getElementById('winner-room-code').value.trim().toUpperCase();
-  if (code.length !== 6) { showWinnerError('Introduce el código de sala de 6 caracteres'); return; }
-  if (!localUid) { showWinnerError('Aún conectando… intenta de nuevo'); return; }
+  if (code.length !== 6) { showWinnerError(t('err.code')); return; }
+  if (!localUid) { showWinnerError(t('err.connecting')); return; }
 
   const snap = await db.collection(ROOMS).doc(code).get();
-  if (!snap.exists || !isVirusRoom(snap.data())) { showWinnerError('Sala no encontrada'); return; }
+  if (!snap.exists || !isVirusRoom(snap.data())) { showWinnerError(t('err.notFound')); return; }
   const data = snap.data();
-  if (data.status !== 'lobby') { showWinnerError('La partida ya comenzó'); return; }
-  if (data.players.length >= 10) { showWinnerError('Sala llena (máximo 10)'); return; }
+  if (data.status !== 'lobby') { showWinnerError(t('err.started')); return; }
+  if (data.players.length >= 10) { showWinnerError(t('err.full', { n: 10 })); return; }
 
   if (roomUnsub) { roomUnsub(); roomUnsub = null; }
 
@@ -3102,26 +3373,69 @@ function aiBodyValue(body, mode = 'healthy') {
   return v;
 }
 
+// ---- Bot personalities and levels (idea G2) ----
+// Each bot gets a personality when it is added (its name shows it). The host picks
+// the level for all bots in the lobby (room.botLevel).
+//   self / rival / all — how much the bot cares about its own body, the leading
+//                        rival's body and everyone else's
+//   likes              — extra points for certain kinds of move
+const BOT_PERSONAS = {
+  balanced: { name: 'Robotina',     icon: '🤖', self: 1,   rival: .75, all: .1,  likes: {} },
+  careful:  { name: 'Dr. Prudente', icon: '🩺', self: 1.3, rival: .6,  all: .05, likes: { medicine: 1.5 } },
+  plague:   { name: 'La Plaga',     icon: '🦠', self: .9,  rival: 1,   all: .25, likes: { virus: 1.5, contagion: 2 } },
+  thief:    { name: 'Manolo Manos', icon: '🦹', self: 1,   rival: .8,  all: .1,  likes: { thief: 2.5, transplant: 1.5 } },
+  chaos:    { name: 'Doña Caos',    icon: '🌀', self: 1,   rival: .7,  all: .15, likes: { glove: 3, error: 2, contagion: 2, transplant: 1 } }
+};
+const BOT_ORDER = ['plague', 'careful', 'thief', 'chaos', 'balanced'];
+const BOT_LEVELS = {
+  easy:   { noise: 7,   randomChance: .3, rivalExtra: 0,   blockLeader: 0 },
+  normal: { noise: 1.5, randomChance: 0,  rivalExtra: 0,   blockLeader: 0 },
+  hard:   { noise: .3,  randomChance: 0,  rivalExtra: .25, blockLeader: 8 }
+};
+
+// Next personality not used yet in this room
+function pickBotPersona(players) {
+  const used = new Set(players.filter(p => p.isAI).map(p => p.persona));
+  return BOT_ORDER.find(k => !used.has(k)) || BOT_ORDER[players.length % BOT_ORDER.length];
+}
+
 // Score of a position for the bot: its own body minus the strongest rival's
 // (plus a little for hurting the others too)
-function aiEvaluate(state, bodies, aiId) {
+function aiEvaluate(state, bodies, aiId, persona = BOT_PERSONAS.balanced, level = BOT_LEVELS.normal) {
   const mode = winMode(state);
   const mine = aiBodyValue(bodies[aiId], mode);
-  let rival = 0, total = 0;
+  let rival = 0, total = 0, nearWins = 0;
   for (const p of state.players) {
     if (p.id === aiId) continue;
     const v = aiBodyValue(bodies[p.id], mode);
     rival = Math.max(rival, v);
     total += v;
+    if (progressCount(bodies[p.id], mode) >= ORGANS_TO_WIN - 1) nearWins++;
   }
-  return mine - 0.75 * rival - 0.1 * total;
+  return persona.self * mine - (persona.rival + level.rivalExtra) * rival - persona.all * total
+       - level.blockLeader * nearWins;   // hard bots go after whoever is about to win
 }
 
 function aiChooseMove(state, aiId) {
   const moves = legalMoves(state, aiId);
   if (moves.length === 1 && moves[0].kind === 'pass') return moves[0];
 
-  const baseline = aiEvaluate(state, state.bodies || {}, aiId);
+  // Guided first game: the bot follows the lesson script (tutorial.js)
+  if (LOCAL_GAME && typeof tutorialBotMove === 'function') {
+    const scripted = tutorialBotMove(state, aiId);
+    if (scripted) return scripted;
+  }
+
+  const bot     = state.players.find(p => p.id === aiId) || {};
+  const persona = BOT_PERSONAS[bot.persona] || BOT_PERSONAS.balanced;
+  const level   = BOT_LEVELS[state.botLevel] || BOT_LEVELS.normal;
+
+  // Easy bots sometimes just play anything
+  if (level.randomChance && Math.random() < level.randomChance) {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  const baseline = aiEvaluate(state, state.bodies || {}, aiId, persona, level);
   let best = null, bestScore = -Infinity;
   for (const m of moves) {
     const g = {
@@ -3131,8 +3445,9 @@ function aiChooseMove(state, aiId) {
       discardPile: []
     };
     applyEffect(state, g, aiId, m);
-    let score = aiEvaluate(state, g.bodies, aiId) + Math.random() * 1.5;
+    let score = aiEvaluate(state, g.bodies, aiId, persona, level) + Math.random() * level.noise;
     if (m.kind === 'glove') score += 3; // costs everyone else a turn
+    score += persona.likes[m.kind] || 0;
     if (score > bestScore) { bestScore = score; best = m; }
   }
   if (best && bestScore > baseline + 0.5) return best;
@@ -3227,7 +3542,7 @@ async function joinVoice() {
       video: false,
     });
   } catch (e) {
-    showVoiceToast('No se pudo acceder al micrófono');
+    showVoiceToast(t('vc.noMic'));
     return;
   }
 
@@ -3466,14 +3781,14 @@ function updateVoiceButton() {
   btn.classList.remove('voice-active', 'voice-muted', 'voice-self-speaking');
   if (voiceState === 'off') {
     btn.textContent = '🎤';
-    btn.title = 'Unirse al chat de voz';
+    btn.title = t('vc.join');
   } else if (voiceState === 'on') {
     btn.textContent = '🎤';
-    btn.title = 'Silenciar micrófono';
+    btn.title = t('vc.mute');
     btn.classList.add('voice-active');
   } else {
     btn.textContent = '🔇';
-    btn.title = 'Salir del chat de voz';
+    btn.title = t('vc.leave');
     btn.classList.add('voice-muted');
   }
 }

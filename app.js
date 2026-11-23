@@ -3829,19 +3829,23 @@ function updateVoiceSpeaking(uid, speaking) {
   }
 }
 
+const MIC_ICON     = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>';
+const MIC_OFF_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/><path d="M3 3l18 18"/></svg>';
+
 function updateVoiceButton() {
   const btn = document.getElementById('voice-toggle-btn');
   if (!btn) return;
   btn.classList.remove('voice-active', 'voice-muted', 'voice-self-speaking');
+  // Look 11: drawn microphone icons (crossed out when muted) instead of 🎤 / 🔇
   if (voiceState === 'off') {
-    btn.textContent = '🎤';
+    btn.innerHTML = MIC_ICON;
     btn.title = t('vc.join');
   } else if (voiceState === 'on') {
-    btn.textContent = '🎤';
+    btn.innerHTML = MIC_ICON;
     btn.title = t('vc.mute');
     btn.classList.add('voice-active');
   } else {
-    btn.textContent = '🔇';
+    btn.innerHTML = MIC_OFF_ICON;
     btn.title = t('vc.leave');
     btn.classList.add('voice-muted');
   }

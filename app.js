@@ -2714,6 +2714,39 @@ function renderGame(state) {
 
   // Turn banner, danger alert, turn timer… (extras.js)
   if (typeof afterGameRender === 'function') afterGameRender(state, firstDraw);
+
+  // Look 9: deal the starting hand from the deck
+  maybeDealHand(state);
+}
+
+// Look 9: at the start of a game your hand flies in from the deck one card at a time,
+// flipping face-up as it lands. Runs once per game (room + starting hand), only before
+// the first move, and never in calm mode.
+let _dealtKey = null;
+function maybeDealHand(state) {
+  if (state.lastAction || (state.discardPile || []).length) return;   // game already under way
+  const hand = state.hands?.[localUid] || [];
+  if (!hand.length) return;
+  const key = `${currentRoomId}|${hand.map(c => c.id).join(',')}`;
+  if (_dealtKey === key) return;
+  _dealtKey = key;
+  if (!FX.motion()) return;
+  const deck = document.querySelector('.draw-pile .vcard-back')?.getBoundingClientRect();
+  if (!deck) return;
+  document.querySelectorAll('#player-hand .hand-slot').forEach((slot, i) => {
+    const r = slot.getBoundingClientRect();
+    const dx = deck.left + deck.width / 2 - (r.left + r.width / 2);
+    const dy = deck.top + deck.height / 2 - (r.top + r.height / 2);
+    const delay = 250 + i * 170;
+    slot.animate([
+      { transform: `translate(${dx}px, ${dy}px) rotate(-24deg) scale(.7)`, opacity: 0 },
+      { opacity: 1, offset: .12 },
+      // halfway it turns edge-on (scaleX near 0), then opens face-up = a flip
+      { transform: `translate(${dx * .25}px, ${dy * .25 - 30}px) rotate(6deg) scaleX(.06)`, offset: .62 },
+      { transform: 'none' }
+    ], { duration: 640, delay, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' });
+    setTimeout(() => FX.play('deal'), delay);
+  });
 }
 
 function renderOpponents(state, targets) {

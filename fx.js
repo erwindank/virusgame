@@ -110,7 +110,8 @@ const FX = (() => {
     lose:        () => [392, 330, 262].forEach((f, i) => tone('triangle', f, f, .3, .18, i * .2)),
     pop:         () => tone('sine', 500, 900, .08, .22),
     tick:        () => tone('square', 1200, 1200, .03, .06),
-    select:      () => tone('triangle', 700, 900, .06, .12)
+    select:      () => tone('triangle', 700, 900, .06, .12),
+    deal:        () => noise(.09, .16, 2800, 0, .9)     // Look 9: one card dealt from the deck
   };
 
   function play(name) {

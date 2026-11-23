@@ -223,9 +223,9 @@ async function init() {
       ensureNotifAudioCtx();
       if (!musicPlaying) startMusic();
     }, { once: true });
-  } else if (musicEnabled === null && !savedRoom) {
-    setTimeout(showMusicPrompt, 700);
   }
+  // Look 4: the music question no longer covers the start page on load —
+  // it shows as a small bar when the first game starts (maybeAskMusic, from showScreen)
 
   // Invite links (?sala=CODE) — extras.js
   if (typeof handleInviteParam === 'function') handleInviteParam();
@@ -349,6 +349,7 @@ function showScreen(id) {
   const gameCodeText = document.getElementById('game-room-code-text');
   if (gameCodeText) gameCodeText.textContent = currentRoomId || '';
   if (id === 'game') {
+    maybeAskMusic();
     listenSpotifyTracks();
     if (isSpotifyConnected()) startSpotifyPolling();
     if (isLastfmConnected()) startLastfmPolling();
@@ -1382,12 +1383,28 @@ function showMusicPrompt() {
   document.getElementById('music-prompt')?.classList.remove('hidden');
 }
 
+// Look 4: ask once, as a small bar at the bottom, the first time a game screen opens
+// (only while the player hasn't chosen yet). The bar doesn't block the table.
+let _musicAsked = false;
+function maybeAskMusic() {
+  if (_musicAsked || musicEnabled !== null) return;
+  _musicAsked = true;
+  setTimeout(() => { if (musicEnabled === null) showMusicPrompt(); }, 1200);
+}
+
 function updateMusicButton() {
   const btn = document.getElementById('music-toggle-btn');
   if (!btn) return;
   btn.textContent = musicPlaying ? '🎵' : '🔇';
   btn.title = musicPlaying ? t('mu.mute') : t('mu.play');
   btn.classList.toggle('music-active', musicPlaying);
+  // Look 4: the round music button on the start page mirrors the same state
+  const land = document.getElementById('landing-music-btn');
+  if (land) {
+    land.classList.toggle('music-active', musicPlaying);
+    land.title = btn.title;
+    land.setAttribute('aria-pressed', musicPlaying ? 'true' : 'false');
+  }
 }
 
 // ============================================================

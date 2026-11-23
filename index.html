@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-title" content="VIRUS!">
   <link rel="stylesheet" href="style.css?v=3">
   <!-- 2026-11 look upgrade (12 ideas): felt table, new cards, sockets, buttons… loads after style.css -->
-  <link rel="stylesheet" href="look.css?v=3">
+  <link rel="stylesheet" href="look.css?v=5">
   <script src="https://cdn.jsdelivr.net/npm/emoji-mart@5/dist/browser.js"></script>
 </head>
 <body>
@@ -39,6 +39,8 @@
 <div id="screen-landing" class="screen active">
   <div class="landing-card">
     <!-- Y6: language switch -->
+    <!-- Look 4: music on/off without a pop-up -->
+    <button type="button" id="landing-music-btn" class="landing-music" onclick="toggleMusic()" title="Activar música" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
     <div class="landing-lang"><span class="lang-switch"><button type="button" class="lang-btn" data-lang="es" onclick="setLanguage('es')">ES</button><button type="button" class="lang-btn" data-lang="en" onclick="setLanguage('en')">EN</button></span></div>
     <h1 class="game-title">
       <span class="title-virus"><span class="tv-r">V</span><span class="tv-b">I</span><span class="tv-g">R</span><span class="tv-y">U</span><span class="tv-r">S</span><span class="tv-b">!</span></span>
@@ -317,7 +319,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <script src="i18n.js?v=1"></script>
 <script src="fx.js?v=1"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 <script src="extras.js?v=1"></script>
 <script src="tutorial.js?v=2"></script>
 </body>

@@ -123,3 +123,57 @@ input[type=text] {
   font-weight: 600;
 }
 input[type=text]::placeholder { color: #6b7fae; font-weight: 500; }
+
+/* ---------- Idea 4: music question as a small bar, music button on the start page ---------- */
+.landing-music {
+  position: absolute;
+  top: .8rem;
+  left: .8rem;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.06);
+  color: #8296c4;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.landing-music svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.landing-music:hover { background: rgba(255,255,255,.12); color: #dfe7ff; }
+.landing-music.music-active { color: #c9b8ff; border-color: rgba(167,139,250,.6); box-shadow: 0 0 12px rgba(167,139,250,.45); }
+.landing-music:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+/* the old full-screen pop-up becomes a bar at the bottom that doesn't block the game */
+.music-prompt {
+  /* sits just under the top bar, over the opponents, so it never covers your hand */
+  inset: calc(62px + env(safe-area-inset-top, 0px)) 0 auto 0;
+  background: none;
+  pointer-events: none;
+  padding: 0 12px;
+}
+.music-prompt-card {
+  pointer-events: auto;
+  max-width: 460px;
+  width: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem .7rem;
+  padding: .5rem .6rem .5rem .9rem;
+  border-radius: 999px;
+  background: #16244a;
+  border: 1px solid #2c4180;
+  box-shadow: 0 8px 24px rgba(0,0,0,.55);
+  animation: look-bar-in .3s ease-out;
+}
+.music-prompt-icon { font-size: 1.1rem; }
+.music-prompt-title { font-size: .92rem; font-weight: 600; }
+.music-prompt-desc { display: none; }
+.music-prompt-btns { margin: 0; gap: .4rem; }
+.music-prompt-btns .btn { min-height: 34px; padding: .3rem .85rem; font-size: .82rem; border-radius: 999px; }
+@keyframes look-bar-in { from { transform: translateY(-14px); opacity: 0; } }
+@media (max-width: 480px) {
+  .music-prompt-card { border-radius: 18px; }
+}

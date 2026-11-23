@@ -222,3 +222,40 @@ input[type=text]::placeholder { color: #6b7fae; font-weight: 500; }
 }
 .discard-pile .vcard { box-shadow: 0 8px 18px rgba(0,0,0,.5); }
 .pile-label { font-family: 'Fredoka', sans-serif; font-weight: 500; letter-spacing: .14em; color: rgba(255,255,255,.7); }
+
+/* ---------- Idea 6: fill the table on bigger screens ---------- */
+/* opponents sit in proper "seats" everywhere */
+.opponent { border-radius: 14px; background: rgba(0,0,0,.3); border-color: rgba(255,255,255,.09); }
+.opp-head .opponent-name { font-weight: 600; }
+/* computers and tablets: everything grows so the cloth isn't mostly empty */
+@media (min-width: 900px) and (min-height: 760px) {
+  /* sizes grow with the window height (vh) up to a cap, so a 1280×800 laptop still fits the hand */
+  .opponents-row { gap: .9rem; padding: .4rem 1rem; }
+  .opponent { padding: .4rem .8rem .35rem; gap: .35rem; }
+  .opp-head .opponent-name { font-size: .95rem; max-width: 200px; }
+  .body-row.mini .organ-slot { width: 32px; height: 32px; border-radius: 9px; }
+  .body-row.mini .slot-tokens .vicon { width: 13px; height: 13px; }
+  .mini-back { width: 12px; height: 17px; }
+  .opp-health { font-size: .8rem; }
+
+  .pile-area { gap: 2.2rem; }
+  .vcard-back, .pile-card, .vcard-empty { height: min(126px, 13.5vh); width: calc(min(126px, 13.5vh) * .7); border-radius: 13px; }
+  .vcard-back span { font-size: 1.2rem; }
+  .pile-card .vc-art .vicon { width: 54px; height: 54px; }
+  .pile-card .vc-type { font-size: .62rem; }
+  .pile-card .vc-name { font-size: .78rem; }
+  .game-table { gap: .6rem; }
+  .game-status.my-turn, .game-status.other-turn { font-size: 1.05rem; padding: .35rem 1.15rem; }
+
+  #my-body .organ-slot { width: min(78px, 8.75vh); height: min(78px, 8.75vh); border-radius: 18px; }
+  .slot-tokens .vicon { width: 21px; height: 21px; }
+  .player-hand { padding-top: 10px; }
+  .player-hand .vcard { height: min(146px, 16vh); width: calc(min(146px, 16vh) * .71); border-radius: 14px; }
+  .player-hand .vc-art .vicon { width: min(68px, 7.4vh); height: min(68px, 7.4vh); }
+  .player-hand .vc-emoji { font-size: 2.8rem; }
+  .player-hand .vc-type { font-size: .64rem; }
+  .player-hand .vc-name { font-size: .82rem; }
+  .hand-label, .my-body-head .hand-label { font-size: .82rem; }
+  .my-health { font-size: .9rem; }
+  .turn-order-info { max-width: 720px; width: 100%; align-self: center; }
+}

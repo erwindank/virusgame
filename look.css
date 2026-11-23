@@ -478,3 +478,105 @@ body.calm .lf-item { animation: none; }
 .title-virus span { text-shadow: 0 5px 0 rgba(0,0,0,.35), 0 0 26px rgba(255,255,255,.22); }
 .tagline { color: #a9bce6; }
 @media (prefers-reduced-motion: reduce) { .lf-item { animation: none; } }
+
+/* ============================================================
+   TABLE (2026-11-23, after the UNO Fiesta mock-ups)
+   The piles sit on a round blue felt table with a wooden rim and a soft
+   light in the middle. The drifting blurry microbes (style.css Y8) and the
+   faint VIRUS! print are switched off, and a dashed ring that moves round
+   the piles shows the turn order (gold while it is your turn).
+   ============================================================ */
+#screen-game::before { display: none; }
+.game-table::before { display: none; }
+#screen-game {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 40%, rgba(0,0,0,.5) 100%),
+    radial-gradient(ellipse at 50% 35%, #142a5c 0%, #0b1a3d 55%, #050c1f 100%);
+  box-shadow: none;
+}
+.game-table .pile-area {
+  position: relative;
+  isolation: isolate;
+  gap: 2rem;
+  /* thin top/bottom so the table costs almost no height (the hand must still fit at 1280×800);
+     the wide sides keep the card corners inside the oval */
+  padding: 16px 82px 14px;
+  margin: 2px 0 calc(-6px - .75rem);
+}
+/* the turn tag sits on the front rim of the table, like a name plate */
+.game-table .game-status { position: relative; z-index: 1; }
+.game-table .game-status.my-turn { background: linear-gradient(rgba(249,184,0,.16), rgba(249,184,0,.16)), #10204a; }
+.game-table .game-status.other-turn { background: linear-gradient(rgba(80,130,255,.18), rgba(80,130,255,.18)), #10204a; }
+/* no tag (e.g. between turns): keep the buttons under the table instead of on the rim */
+.game-table .pile-area:has(+ .game-status:empty) { margin-bottom: 0; }
+/* felt + wooden rim (three rings: dark wood, light edge, shadow line) */
+.game-table .pile-area::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(190,220,255,.22), rgba(190,220,255,0) 55%),
+    repeating-radial-gradient(circle at 30% 30%, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, #2556b0, #0f2b66 80%);
+  box-shadow:
+    0 0 0 7px #3c1f12, 0 0 0 9px #74432a, 0 0 0 10px #1c0b06,
+    0 18px 40px rgba(0,0,0,.6), inset 0 0 40px rgba(0,0,0,.5);
+}
+/* the empty discard spot: a darker dent in the felt */
+.game-table .vcard-empty { background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.16); }
+/* pile names become small tags on the bottom edge of each pile (like the organ name tags
+   in your body), so they don't take a row of their own or run into the rim */
+.game-table .pile { position: relative; }
+.game-table .pile-label {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #0b1430;
+  border: 1px solid rgba(200,222,255,.3);
+  color: rgba(255,255,255,.85);
+  font-weight: 600;
+  letter-spacing: .1em;
+  font-size: .58rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* turn ring */
+.dir-ring { position: absolute; inset: 6px 14px; z-index: -1; pointer-events: none; }
+.dir-ring svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.dir-ring ellipse {
+  fill: none;
+  stroke: rgba(200,222,255,.55);
+  stroke-width: 2.5;
+  stroke-dasharray: 9 11;
+  animation: look-march 1.6s linear infinite;
+  transition: stroke .3s;
+}
+@keyframes look-march { to { stroke-dashoffset: -40; } }
+/* arrowheads on the left and right ends: turns go clockwise (down on the right, up on the left) */
+.dir-arrow {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 10px solid rgba(200,222,255,.7);
+  transition: border-color .3s;
+}
+.dir-arrow-r { right: -5px; transform: translateY(-50%); }
+.dir-arrow-l { left: -5px;  transform: translateY(-50%) rotate(180deg); }
+/* your turn: the ring turns gold and glows */
+#screen-game:has(.hand-area.my-turn) .dir-ring ellipse { stroke: #ffd54a; filter: drop-shadow(0 0 4px rgba(255,213,74,.7)); }
+#screen-game:has(.hand-area.my-turn) .dir-arrow { border-top-color: #ffd54a; }
+body.calm .dir-ring ellipse { animation: none; }
+
+@media (max-width: 380px) {
+  .game-table .pile-area { padding: 16px 60px 12px; gap: 1.4rem; }
+}

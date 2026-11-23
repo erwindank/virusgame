@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-title" content="VIRUS!">
   <link rel="stylesheet" href="style.css?v=4">
   <!-- 2026-11 look upgrade (12 ideas): felt table, new cards, sockets, buttons… loads after style.css -->
-  <link rel="stylesheet" href="look.css?v=14">
+  <link rel="stylesheet" href="look.css?v=15">
   <script src="https://cdn.jsdelivr.net/npm/emoji-mart@5/dist/browser.js"></script>
 </head>
 <body>
@@ -161,6 +161,8 @@
   <div class="game-table">
     <div class="table-center">
       <div class="pile-area">
+        <!-- Table look (2026-11-23): dashed ring that moves round the piles in the order turns go -->
+        <div class="dir-ring" aria-hidden="true"><svg viewBox="0 0 100 60" preserveAspectRatio="none"><ellipse cx="50" cy="30" rx="49" ry="29" vector-effect="non-scaling-stroke"/></svg><i class="dir-arrow dir-arrow-r"></i><i class="dir-arrow dir-arrow-l"></i></div>
         <div class="pile draw-pile">
           <div class="vcard-back"><span>VIRUS!</span></div>
           <span class="pile-label" id="draw-count">Mazo</span>

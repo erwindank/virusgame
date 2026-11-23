@@ -1,0 +1,50 @@
+/* ============================================================
+   VIRUS! look upgrade (2026-11)
+   The 12 ideas from the "VIRUS! Look Upgrade" mock-up page.
+   This file loads after style.css and only restyles; each block
+   is marked with the idea number it belongs to.
+   ============================================================ */
+
+:root {
+  /* felt table colours (idea 5) */
+  --felt-a: #1c3a7a;
+  --felt-b: #0f2350;
+  --felt-c: #08142e;
+  --cream:  #fbfbf7;
+}
+
+/* ---------- Idea 1: turn status is a small tag, not a shouting line ---------- */
+.game-status {
+  font-family: 'Fredoka', 'Segoe UI', sans-serif;
+  font-weight: 600;
+  min-height: 0;
+}
+.game-status:empty { display: none; }
+.game-status.my-turn,
+.game-status.other-turn {
+  font-size: .95rem;
+  padding: .3rem .95rem;
+  border-radius: 999px;
+  text-shadow: none;
+  animation: look-status-glow 1.8s ease-in-out infinite;
+}
+.game-status.my-turn {
+  color: #ffd54a;
+  background: rgba(249,184,0,.14);
+  border: 1px solid rgba(249,184,0,.5);
+  --glow: rgba(249,184,0,.35);
+}
+.game-status.other-turn {
+  color: #b9d2ff;
+  background: rgba(80,130,255,.14);
+  border: 1px solid rgba(120,160,255,.45);
+  --glow: rgba(100,150,255,.35);
+}
+@keyframes look-status-glow {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50%      { box-shadow: 0 0 16px 2px var(--glow); }
+}
+body.calm .game-status { animation: none; }
+/* the coach bubble gets a softer card look and its pointer sits over your body */
+.coach { border-radius: 14px; box-shadow: 0 8px 22px rgba(0,0,0,.45); max-width: 640px; align-self: center; width: calc(100% - 1.5rem); }
+.coach-text { font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 500; }

@@ -107,7 +107,8 @@ function startTutorial() {
     drawPile: [...fillers, ...draws.reverse()],
     discardPile: [],
     lastAction: null,
-    log: [t('tut.s1').replace(/<[^>]+>/g, '')],
+    // Look 1: the log starts empty; the coach bubble is the only place that shows the lesson
+    log: [],
     stats: {},
     endVotes: []
   };

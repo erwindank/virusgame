@@ -2759,7 +2759,8 @@ function renderStatus(state) {
   if (discardMode)    { el.textContent = t('g.discardPick'); return; }
 
   const card = myHand.find(c => c.id === selCid);
-  if (!card) { el.textContent = t('g.yourTurn'); return; }
+  // Look 1: in the tutorial the coach bubble explains the move, so the status is just a short tag
+  if (!card) { el.textContent = LOCAL_GAME ? t('g.yourTurnShort') : t('g.yourTurn'); return; }
   const kind = card.type === 'treatment' ? card.kind : card.type;
   el.textContent = {
     virus:      t('pick.virus'),

@@ -987,3 +987,21 @@ function renderLobbyExtras(state, isHost) {
     </div>` : ''}`;
   if (typeof afterInviteRender === 'function') afterInviteRender(state);
 }
+
+// ============================================================
+// Look 12 — a few viruses and pills drift behind the start card
+// (positions are fixed so the page looks the same each time; CSS animates them)
+// ============================================================
+(function fillLandingFloat() {
+  const box = document.getElementById('landing-float');
+  if (!box || box.childElementCount) return;
+  const items = [
+    ['virus', 'red', 6, 12, 54], ['medicine', 'blue', 84, 16, 40], ['virus', 'green', 88, 64, 50],
+    ['medicine', 'yellow', 9, 72, 38], ['organ', 'red', 16, 42, 30], ['virus', 'blue', 74, 86, 34],
+    ['medicine', 'green', 30, 90, 30], ['virus', 'yellow', 62, 6, 32]
+  ];
+  box.innerHTML = items.map(([type, color, x, y, size], i) =>
+    `<span class="lf-item" style="left:${x}%;top:${y}%;width:${size}px;height:${size}px;--d:${(i * -1.7).toFixed(1)}s;--r:${i % 2 ? 18 : -18}deg">${iconSVG(type, color)}</span>`
+  ).join('');
+})();
+

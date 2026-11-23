@@ -79,3 +79,47 @@ body.calm .game-status { animation: none; }
 }
 .toi-mid.toi-mine { color: #8ff09b; background: rgba(67,160,71,.16); border: 1px solid rgba(67,160,71,.5); }
 .toi-mid.toi-current { color: #ffd54a; background: rgba(249,184,0,.13); border: 1px solid rgba(249,184,0,.45); letter-spacing: .04em; text-transform: none; font-size: .72rem; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Idea 3: one rounded font family everywhere ---------- */
+/* Body text uses Nunito (round, easy to read); buttons, labels and titles use Fredoka like the logo.
+   Buttons and fields don't inherit fonts by default — that is why they showed the plain system font. */
+body { font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif; }
+button, input, select, textarea { font-family: inherit; }
+.btn, .link-btn, .hand-label, .pile-label, .tagline, .rules-card h2, .lobby-card h2, .winner-card h2,
+.music-prompt-title, .spotify-modal-title, .draw-confirm-title, .menu-section, .opponent-name, .my-health {
+  font-family: 'Fredoka', 'Segoe UI', sans-serif;
+}
+.btn { font-weight: 600; border-radius: 12px; letter-spacing: .01em; }
+/* chunky "pressable" edge on the main buttons */
+.btn-primary {
+  background: linear-gradient(#2f6df0, #1f53c8);
+  box-shadow: 0 3px 0 #123278, inset 0 1px 0 rgba(255,255,255,.28);
+}
+.btn-secondary {
+  background: #1b2a52;
+  box-shadow: 0 3px 0 #0b1430, inset 0 1px 0 rgba(255,255,255,.1);
+}
+.btn-danger {
+  background: linear-gradient(#ef4a45, #d02f2b);
+  box-shadow: 0 3px 0 #8c1c19, inset 0 1px 0 rgba(255,255,255,.25);
+}
+.btn.btn-bots-quick {
+  background: linear-gradient(#7c5cff, #5c3fe0);
+  border: none;
+  color: #fff;
+  box-shadow: 0 3px 0 #3a2596, inset 0 1px 0 rgba(255,255,255,.28);
+}
+.btn.btn-bots-quick:hover { background: linear-gradient(#8a6cff, #6748ea); }
+.btn-primary:not(:disabled):active, .btn-secondary:not(:disabled):active,
+.btn-danger:not(:disabled):active, .btn.btn-bots-quick:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.15);
+}
+.btn-sm.btn-primary, .btn-sm.btn-secondary, .btn-sm.btn-danger { box-shadow: 0 2px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18); border-radius: 10px; }
+input[type=text] {
+  border-radius: 12px;
+  background: #0a1226;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.45);
+  font-weight: 600;
+}
+input[type=text]::placeholder { color: #6b7fae; font-weight: 500; }

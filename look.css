@@ -48,3 +48,34 @@ body.calm .game-status { animation: none; }
 /* the coach bubble gets a softer card look and its pointer sits over your body */
 .coach { border-radius: 14px; box-shadow: 0 8px 22px rgba(0,0,0,.45); max-width: 640px; align-self: center; width: calc(100% - 1.5rem); }
 .coach-text { font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 500; }
+
+/* ---------- Idea 2: previous / next player chips ---------- */
+.turn-order-info { gap: .5rem; font-family: 'Fredoka', 'Segoe UI', sans-serif; letter-spacing: 0; }
+.toi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+  max-width: 40%;
+  padding: .28rem .7rem;
+  border-radius: 999px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.13);
+  color: #dfe7ff;
+  font-size: .74rem;
+  font-weight: 500;
+}
+.toi-chip .toi-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: inherit; text-shadow: none; animation: none; }
+.toi-chip .toi-arrow { color: #8296c4; font-size: 1rem; line-height: 1; }
+.toi-next { border-color: rgba(67,160,71,.45); color: #a6efb0; }
+.toi-mid {
+  flex: none;
+  font-size: .62rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  padding: .22rem .6rem;
+  border-radius: 999px;
+}
+.toi-mid.toi-mine { color: #8ff09b; background: rgba(67,160,71,.16); border: 1px solid rgba(67,160,71,.5); }
+.toi-mid.toi-current { color: #ffd54a; background: rgba(249,184,0,.13); border: 1px solid rgba(249,184,0,.45); letter-spacing: .04em; text-transform: none; font-size: .72rem; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

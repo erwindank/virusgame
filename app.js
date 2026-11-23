@@ -2827,13 +2827,15 @@ function renderHand(state) {
     const cur = state.currentPlayerIndex;
     const prevName = esc(state.players[(cur - 1 + n) % n]?.name || '—');
     const nextName = esc(state.players[(cur + 1) % n]?.name || '—');
+    // Look 2: previous / next player as two rounded chips with a clear tag in the middle
+    // (the words "previous" / "next" moved into the tooltip so names never run together)
     const center = myTurn
-      ? `<span class="toi-label" style="color:rgba(255,255,255,.3)">${t('g.yourTurnLow')}</span>`
-      : `<span class="toi-current">${esc(state.players[cur]?.name || '—')}</span>`;
+      ? `<span class="toi-mid toi-mine">${t('g.yourTurnLow')}</span>`
+      : `<span class="toi-mid toi-current">${esc(state.players[cur]?.name || '—')}</span>`;
     toiEl.innerHTML =
-      `<span class="toi-item"><span class="toi-arrow">←</span><span class="toi-label toi-prev-label">${t('g.prev')}</span><span class="toi-name toi-prev-name">${prevName}</span></span>` +
+      `<span class="toi-chip toi-prev" title="${esc(t('g.prev'))}"><span class="toi-arrow">‹</span><span class="toi-name">${prevName}</span></span>` +
       center +
-      `<span class="toi-item"><span class="toi-name toi-next-name">${nextName}</span><span class="toi-label toi-next-label">${t('g.next')}</span><span class="toi-arrow">→</span></span>`;
+      `<span class="toi-chip toi-next" title="${esc(t('g.next'))}"><span class="toi-name">${nextName}</span><span class="toi-arrow">›</span></span>`;
     toiEl.classList.remove('hidden');
   } else {
     toiEl.classList.add('hidden');

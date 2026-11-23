@@ -548,6 +548,19 @@ function confetti(ms = 3500, count = 170) {
 
 let _celebrated = null;
 
+// Look 10: words for the bigger victory moment
+addStrings({
+  'look.victory': ['¡VICTORIA!', 'VICTORY!'],
+  'look.winLine': ['{p} cartas jugadas · {h} ataques recibidos', '{p} cards played · {h} attacks taken']
+});
+
+// Look 10: the winner's organs, all wearing sunglasses, for the dancing row
+function victoryBodyHTML(state, pid) {
+  return (state.bodies?.[pid] || []).map(slot =>
+    `<div class="organ-slot c-${slot.organ.color} st-free">${iconSVG('organ', slot.organ.color, '', 'cool')}</div>`
+  ).join('');
+}
+
 function afterWinnerRender(state) {
   // Guided first game: celebrate, then the tutorial's own finish window
   if (LOCAL_GAME) {
@@ -572,7 +585,22 @@ function afterWinnerRender(state) {
     standings.before(hero);
   }
   const showBody = state.winner && (state.bodies?.[state.winner] || []).length;
-  hero.innerHTML = showBody ? `<div class="body-row big victory">${bodyHTML(state, state.winner)}</div>` : '';
+  // Look 10: when I win, a bouncing multicolour "¡VICTORIA!" above the title; the winner's
+  // organs dance with sunglasses on; one line says how the game went for the winner
+  const iWon = state.winner === localUid;
+  let word = document.getElementById('winner-word');
+  if (!word) {
+    word = document.createElement('div');
+    word.id = 'winner-word';
+    word.className = 'winner-word';
+    word.setAttribute('aria-hidden', 'true');
+    document.getElementById('winner-title')?.before(word);
+  }
+  word.innerHTML = iWon ? [...t('look.victory')].map((ch, i) => `<b style="--i:${i}">${esc(ch)}</b>`).join('') : '';
+  const ws = state.stats?.[state.winner];
+  const line = ws && state.winnerReason !== 'vote'
+    ? `<div class="winner-line">${esc(t('look.winLine', { p: ws.plays || 0, h: ws.hits || 0 }))}</div>` : '';
+  hero.innerHTML = showBody ? `<div class="body-row big victory">${victoryBodyHTML(state, state.winner)}</div>${line}` : '';
 
   // Awards + room score
   let extra = document.getElementById('winner-extra');

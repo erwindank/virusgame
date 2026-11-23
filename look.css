@@ -372,3 +372,44 @@ input[type=text]::placeholder { color: #6b7fae; font-weight: 500; }
 body.calm .organ-slot.st-immune::after { animation: none; }
 /* vaccinated: a thin light-blue ring (kept from before, now with a soft glow) */
 .organ-slot.st-vaccinated { box-shadow: 0 0 0 2px rgba(120,220,255,.8), 0 0 12px rgba(120,220,255,.45); }
+
+/* ---------- Idea 10: a real victory screen ---------- */
+.winner-word {
+  display: flex;
+  justify-content: center;
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 700;
+  font-size: clamp(2.3rem, 10vw, 3.2rem);
+  line-height: 1;
+  letter-spacing: 1px;
+}
+.winner-word:empty { display: none; }
+.winner-word b {
+  display: inline-block;
+  -webkit-text-stroke: 3px #0b1226;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 rgba(0,0,0,.4);
+  animation: look-hop 1.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * .08s);
+}
+.winner-word b:nth-child(4n+1) { color: var(--red); }
+.winner-word b:nth-child(4n+2) { color: var(--blue); }
+.winner-word b:nth-child(4n+3) { color: var(--green); }
+.winner-word b:nth-child(4n)   { color: var(--yellow); }
+@keyframes look-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  35%      { transform: translateY(-10px) rotate(-4deg); }
+  60%      { transform: translateY(0) rotate(2deg); }
+}
+.winner-card h2 { font-size: 1.5rem; }
+/* the organs dance instead of beating */
+.winner-hero { flex-direction: column; align-items: center; gap: .55rem; }
+.body-row.victory .organ-slot { animation: look-dance 1.2s ease-in-out infinite; }
+@keyframes look-dance {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25%      { transform: translateY(-10px) rotate(-8deg); }
+  50%      { transform: translateY(0) rotate(0); }
+  75%      { transform: translateY(-6px) rotate(8deg); }
+}
+.winner-line { font-family: 'Fredoka', sans-serif; font-size: .85rem; color: #cfe0ff; text-align: center; }
+body.calm .winner-word b, body.calm .body-row.victory .organ-slot { animation: none; }

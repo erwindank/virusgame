@@ -2592,7 +2592,8 @@ function bodyHTML(state, pid, opts = {}) {
   return BODY_ORDER.map(color => {
     const slot = body.find(s => s.organ.color === color);
     if (!slot) {
-      return color === 'multi' ? '' : `<div class="organ-slot empty c-${color}">${iconSVG('organ', color)}</div>`;
+      // Look 8: empty spots are sockets with the organ's name on a small tag (shown only on your own body, via CSS)
+      return color === 'multi' ? '' : `<div class="organ-slot empty c-${color}" title="${esc(ORGAN_NAME[color])}">${iconSVG('organ', color)}<span class="slot-name">${esc(ORGAN_NAME[color])}</span></div>`;
     }
     const key = `${pid}|${slot.organ.id}`;
     const st = slotState(slot);

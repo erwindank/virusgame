@@ -311,3 +311,64 @@ input[type=text]::placeholder { color: #6b7fae; font-weight: 500; }
   z-index: 3;
 }
 .vcard.clickable:hover:not(.selected):not(.discard-pick) { transform: translateY(-6px); }
+
+/* ---------- Idea 8: organ spots you can actually see ---------- */
+/* empty spot = a sunken socket with a coloured ring and a faint organ inside */
+.organ-slot.empty {
+  opacity: 1;
+  border: 2px solid color-mix(in srgb, var(--cc) 55%, transparent);
+  background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.06), rgba(0,0,0,.35));
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.55);
+}
+.organ-slot.empty > .vicon { opacity: .22; filter: grayscale(1) brightness(1.5); }
+.body-row.mini .organ-slot.empty { border-color: color-mix(in srgb, var(--cc) 35%, transparent); box-shadow: inset 0 2px 5px rgba(0,0,0,.5); }
+.body-row.mini .organ-slot.empty > .vicon { opacity: .16; }
+/* its name on a tag across the bottom edge — only on your own (big) body */
+.slot-name { display: none; }
+#my-body .organ-slot.empty .slot-name {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #0b1430;
+  border: 1px solid color-mix(in srgb, var(--cc) 55%, transparent);
+  color: color-mix(in srgb, var(--cc) 70%, #fff);
+  font: 600 .58rem/1.45 'Fredoka', sans-serif;
+  white-space: nowrap;
+}
+/* a placed organ glows softly in its own colour */
+.organ-slot:not(.empty) {
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--cc) 38%, #1a2a55), #0e1a38);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--cc) 50%, transparent), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.organ-slot.c-multi:not(.empty) {
+  background:
+    radial-gradient(circle at 50% 38%, #2a2f5e, #0e1a38) padding-box,
+    linear-gradient(135deg, var(--red), var(--yellow), var(--green), var(--blue)) border-box;
+}
+.organ-slot:not(.empty) > .vicon { filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+/* sick: red tint, red pulse (the pulse animation itself is in style.css) */
+.organ-slot.st-infected { background: radial-gradient(circle at 50% 38%, rgba(229,57,53,.42), #2a0f1c); }
+/* immune: an icy shield ring that shimmers */
+.organ-slot.st-immune {
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--cc) 38%, #1a2a55), #0e1a38);
+  box-shadow: 0 0 0 2px rgba(190,235,255,.85), 0 0 16px rgba(120,200,255,.7);
+}
+.organ-slot.st-immune::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 18px;
+  border: 2px solid rgba(160,220,255,.75);
+  box-shadow: 0 0 12px rgba(120,200,255,.6);
+  pointer-events: none;
+  animation: look-shield 2.4s ease-in-out infinite;
+}
+.body-row.mini .organ-slot.st-immune::after { inset: -4px; border-radius: 12px; border-width: 1.5px; }
+@keyframes look-shield { 50% { opacity: .35; transform: scale(1.04); } }
+body.calm .organ-slot.st-immune::after { animation: none; }
+/* vaccinated: a thin light-blue ring (kept from before, now with a soft glow) */
+.organ-slot.st-vaccinated { box-shadow: 0 0 0 2px rgba(120,220,255,.8), 0 0 12px rgba(120,220,255,.45); }

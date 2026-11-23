@@ -177,3 +177,48 @@ input[type=text]::placeholder { color: #6b7fae; font-weight: 500; }
 @media (max-width: 480px) {
   .music-prompt-card { border-radius: 18px; }
 }
+
+/* ---------- Idea 5: a felt table instead of flat blue ---------- */
+/* soft light in the middle + fine cloth grain + darker edges (inset shadow = vignette) */
+#screen-game {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.11'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 80% 65% at 50% 48%, var(--felt-a), var(--felt-b) 58%, var(--felt-c));
+  box-shadow: inset 0 0 90px rgba(0,0,0,.55);
+}
+/* the opponents strip and your area become darker "rails" around the cloth */
+.opponents-row { background: linear-gradient(rgba(4,9,22,.82), rgba(4,9,22,.6)); box-shadow: 0 1px 0 rgba(255,255,255,.05), 0 6px 14px rgba(0,0,0,.35); }
+.hand-area { background: linear-gradient(rgba(4,9,22,.62), rgba(4,9,22,.85)); box-shadow: 0 -1px 0 rgba(255,255,255,.05), 0 -6px 14px rgba(0,0,0,.3); }
+/* faint VIRUS! printed on the cloth, behind the piles */
+.game-table::before {
+  content: "VIRUS!";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 700;
+  font-size: clamp(4rem, 14vw, 8rem);
+  letter-spacing: 6px;
+  color: rgba(255,255,255,.022);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.table-center { position: relative; }
+/* the deck: a real stack with depth (two cards peeking out underneath) */
+.draw-pile .vcard-back {
+  box-shadow:
+    2px 2px 0 #0b1226, 3px 3px 0 rgba(255,255,255,.75),
+    5px 5px 0 #0b1226, 6px 6px 0 rgba(255,255,255,.55),
+    0 12px 20px rgba(0,0,0,.55);
+}
+/* the empty discard pile: a sunken tray in the cloth */
+.vcard-empty {
+  border: 2px solid rgba(255,255,255,.1);
+  background: rgba(0,0,0,.22);
+  box-shadow: inset 0 3px 9px rgba(0,0,0,.5);
+  font-family: 'Fredoka', sans-serif;
+  color: rgba(255,255,255,.4);
+}
+.discard-pile .vcard { box-shadow: 0 8px 18px rgba(0,0,0,.5); }
+.pile-label { font-family: 'Fredoka', sans-serif; font-weight: 500; letter-spacing: .14em; color: rgba(255,255,255,.7); }

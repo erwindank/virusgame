@@ -1005,3 +1005,16 @@ function renderLobbyExtras(state, isHost) {
   ).join('');
 })();
 
+// ============================================================
+// Start screen look (2026-11-23) — four organ cards fanned out behind the VIRUS! name
+// (the real card faces from cardHTML, so they always match the game)
+// ============================================================
+(function fillTitleFan() {
+  const box = document.getElementById('title-fan');
+  if (!box || box.childElementCount || typeof cardHTML !== 'function') return;
+  box.innerHTML = ['red', 'blue', 'green', 'yellow']
+    .map((color, i) => cardHTML({ id: 'fan' + i, type: 'organ', color }))
+    .join('')
+    .replace(/ title="[^"]*"/g, '');   // no hover tooltips on the logo
+})();
+

@@ -580,3 +580,94 @@ body.calm .dir-ring ellipse { animation: none; }
 @media (max-width: 380px) {
   .game-table .pile-area { padding: 16px 60px 12px; gap: 1.4rem; }
 }
+
+/* ============================================================
+   START SCREEN (2026-11-23, after the UNO Fiesta mock-ups)
+   Big logo (a fan of the four organ cards + VIRUS!), clear chunky buttons,
+   and the long "Cómo jugar" box moved out: the 📖 Cómo jugar link opens
+   the full rules window instead.
+   Order: name → Jugar contra bots → Crear sala / Unirse → guided game → rules.
+   The drifting viruses and pills (idea 12) stay.
+   ============================================================ */
+.landing-card {
+  border-radius: 24px;
+  padding: 1.5rem 1.6rem 1.3rem;
+  width: min(420px, 94vw);
+  gap: .85rem;
+}
+.landing-card .rules-card { display: none; }
+/* the logo now reaches the top corners, so keep the music button and language switch clickable above it */
+.landing-lang, .landing-music { z-index: 3; }
+.game-title      { order: 1; }
+.landing-card > .tagline { order: 2; margin-top: -.15rem; }
+.name-emoji-area { order: 3; margin-top: .3rem; }
+#quick-bots-btn  { order: 4; }
+.landing-card > .btn-group { order: 5; }
+#join-form       { order: 6; }
+#tutorial-link   { order: 7; }
+.how-link        { order: 8; }
+#landing-error   { order: 9; }
+.landing-card > p.muted { order: 10; }
+.stats-link      { order: 11; }
+
+/* logo: four organ cards fanned out, the name sitting over their lower half */
+.game-title { position: relative; padding-top: 6px; }
+.title-fan { display: flex; justify-content: center; align-items: flex-end; height: 92px; pointer-events: none; }
+.title-fan .vcard {
+  width: 54px;
+  height: 77px;
+  padding: 3px 3px 4px;
+  margin-left: -14px;
+  border-radius: 9px;
+  transform-origin: 50% 115%;
+  flex: none;
+}
+.title-fan .vcard:first-child { margin-left: 0; }
+.title-fan .vcard:nth-child(1) { rotate: -20deg; translate: 0 8px; }
+.title-fan .vcard:nth-child(2) { rotate: -7deg; }
+.title-fan .vcard:nth-child(3) { rotate: 7deg; }
+.title-fan .vcard:nth-child(4) { rotate: 20deg; translate: 0 8px; }
+.title-fan .vc-type { font-size: .4rem; padding: 0 2px; }
+.title-fan .vc-name, .title-fan .cb-mark { display: none; }
+.title-fan .vc-art .vicon { width: 34px; height: 34px; }
+.game-title .title-virus {
+  position: relative;
+  z-index: 1;
+  margin-top: -30px;
+  rotate: -4deg;
+  font-size: 4.4rem;
+}
+.game-title .title-virus span { -webkit-text-stroke: 4px #0b1226; text-shadow: 4px 6px 0 #0b1226, 0 0 26px rgba(255,255,255,.18); }
+
+/* big chunky buttons that press down */
+#screen-landing .btn { font-weight: 700; letter-spacing: .02em; border-radius: 14px; min-height: 50px; font-size: 1.1rem; border: 0; }
+#quick-bots-btn {
+  background: var(--yellow);
+  color: #0b1226;
+  box-shadow: 0 4px 0 #a67a00, 0 8px 16px rgba(0,0,0,.35);
+  font-size: 1.3rem;
+  min-height: 58px;
+}
+#quick-bots-btn:hover { background: #ffc81f; }
+#create-btn { box-shadow: 0 4px 0 #123278, 0 8px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.28); }
+.landing-card > .btn-group .btn-secondary {
+  background: rgba(255,255,255,.12);
+  color: #fff;
+  box-shadow: 0 4px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.1);
+}
+.landing-card > .btn-group .btn-secondary:hover { background: rgba(255,255,255,.18); }
+#join-form .btn-primary { box-shadow: 0 4px 0 #123278, 0 8px 16px rgba(0,0,0,.3); }
+#screen-landing .btn:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+#screen-landing .btn.tutorial-link { border: 1.5px dashed rgba(255,255,255,.3); font-size: .98rem; min-height: 46px; box-shadow: none; }
+#screen-landing .btn.tutorial-link.first-time { border: 1.5px solid rgba(249,184,0,.75); }
+.how-link { align-self: center; color: #b9ccf5; font-size: .92rem; }
+.how-link:hover { color: #fff; }
+.landing-card input[type=text] { min-height: 48px; font-size: 1rem; }
+
+@media (max-height: 700px) {
+  .title-fan { height: 70px; }
+  .title-fan .vcard { width: 42px; height: 60px; }
+  .title-fan .vc-art .vicon { width: 26px; height: 26px; }
+  .game-title .title-virus { font-size: 3.6rem; margin-top: -24px; }
+}
+@media (prefers-reduced-motion: reduce) { .game-title .title-virus span { animation: none; } }
